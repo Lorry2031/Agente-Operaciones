@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+cdk.out/
+*.log
+.env
+.env.*
+# Datos reales exportados de Control Center: nunca al repositorio (Ley 1581)
+data/private/
