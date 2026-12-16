@@ -70,6 +70,56 @@ importers:
         specifier: ^4.1.0
         version: 4.1.0
 
+  services/agent-worker:
+    dependencies:
+      '@aws-lambda-powertools/logger':
+        specifier: ^2.37.0
+        version: 2.37.0
+      '@aws-sdk/client-dynamodb':
+        specifier: ^3.1192.0
+        version: 3.1192.0
+      '@aws-sdk/lib-dynamodb':
+        specifier: ^3.1192.0
+        version: 3.1192.0(@aws-sdk/client-dynamodb@3.1192.0)
+      '@lorry/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+    devDependencies:
+      '@types/aws-lambda':
+        specifier: ^8.10.165
+        version: 8.10.165
+      aws-sdk-client-mock:
+        specifier: ^4.1.0
+        version: 4.1.0
+
+  services/importer:
+    dependencies:
+      '@aws-lambda-powertools/logger':
+        specifier: ^2.37.0
+        version: 2.37.0
+      '@aws-sdk/client-dynamodb':
+        specifier: ^3.1192.0
+        version: 3.1192.0
+      '@aws-sdk/client-s3':
+        specifier: ^3.1192.0
+        version: 3.1192.0
+      '@aws-sdk/lib-dynamodb':
+        specifier: ^3.1192.0
+        version: 3.1192.0(@aws-sdk/client-dynamodb@3.1192.0)
+      '@lorry/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@lorry/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
+    devDependencies:
+      '@types/aws-lambda':
+        specifier: ^8.10.165
+        version: 8.10.165
+      aws-sdk-client-mock:
+        specifier: ^4.1.0
+        version: 4.1.0
+
   services/ingress:
     dependencies:
       '@aws-lambda-powertools/logger':
