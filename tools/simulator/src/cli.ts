@@ -91,51 +91,66 @@ async function cmdRepl(initialFrom: string | undefined, dir: string): Promise<nu
   const pipeline = new LocalPipeline(directory);
   let from = normalizePhone(initialFrom ?? "") ?? "15550100001";
   let last: SimMessage | undefined;
+  let exit = false;
   const rl = createInterface({ input: stdin, output: stdout });
   console.log(`Hablando como ${from}. Escribe texto o un comando:
   /como <tel>  /ubicacion <lat,lng>  /foto  /audio  /boton <payload>  /dup  /cola  /salir`);
-  for (;;) {
-    const line = (await rl.question(`${from}> `)).trim();
-    if (!line) continue;
+  const prompt = () => stdout.write(`${from}> `);
+  prompt();
+  for await (const raw of rl) {
+    const line = raw.trim();
+    if (!line) {
+      prompt();
+      continue;
+    }
+    if (!stdin.isTTY) console.log(line);
+    await handleLine(line);
+    if (exit) break;
+    prompt();
+  }
+  rl.close();
+  return 0;
+
+  async function handleLine(line: string): Promise<void> {
     const [cmd, ...rest] = line.split(" ");
     const arg = rest.join(" ");
     let content: SimContent | null = null;
-    if (cmd === "/salir") break;
-    else if (cmd === "/como") {
+    if (cmd === "/salir") {
+      exit = true;
+      return;
+    } else if (cmd === "/como") {
       const p = normalizePhone(arg);
       if (p) {
         from = p;
         console.log(`  ahora eres ${from} (${(await directory.identifyContact(from)).role})`);
       } else console.log("  teléfono inválido");
-      continue;
+      return;
     } else if (cmd === "/cola") {
       console.log(`  encolados: ${pipeline.queue.messages.length} · persistidos: ${pipeline.stored.length} · crudos en S3: ${pipeline.rawStore.objects.size}`);
-      continue;
+      return;
     } else if (cmd === "/dup") {
       if (!last) {
         console.log("  aún no hay mensaje para reenviar");
-        continue;
+        return;
       }
       console.log("  reenviando el último webhook (como un reintento de Meta)");
       printReport(await pipeline.deliver([last]));
-      continue;
+      return;
     } else if (cmd === "/ubicacion") content = contentFromFlags({ ubicacion: arg });
     else if (cmd === "/foto") content = contentFromFlags({ foto: true });
     else if (cmd === "/audio") content = contentFromFlags({ audio: true });
     else if (cmd === "/boton") content = contentFromFlags({ boton: arg });
     else if (cmd?.startsWith("/")) {
       console.log("  comando desconocido");
-      continue;
+      return;
     } else content = { type: "text", text: line };
     if (!content) {
       console.log("  contenido inválido");
-      continue;
+      return;
     }
     last = simMessage(from, content);
     printReport(await pipeline.deliver([last]));
   }
-  rl.close();
-  return 0;
 }
 
 async function main(argv: string[]): Promise<number> {
