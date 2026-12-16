@@ -1,0 +1,16 @@
+{
+  "name": "@lorry/simulator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@lorry/agent-worker": "workspace:*",
+    "@lorry/channels": "workspace:*",
+    "@lorry/domain": "workspace:*",
+    "@lorry/ingress": "workspace:*",
+    "@lorry/providers": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.165"
+  }
+}
