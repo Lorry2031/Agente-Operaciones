@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { detectDelimiter, importCsv, parseBool, parseCop, parseDecimal, parseTires, snapshotFromCsv } from "../src/index.js";
+import {
+  detectDelimiter,
+  importCsv,
+  parseBool,
+  parseCop,
+  parseDecimal,
+  parseTires,
+  snapshotFromCsv,
+} from "../src/index.js";
 import { fixtureFiles } from "./fixtures.js";
 
 describe("importCsv con los archivos de ejemplo", () => {
@@ -16,7 +24,9 @@ describe("importCsv con los archivos de ejemplo", () => {
     const { snapshot } = snapshotFromCsv(fixtureFiles());
     expect(snapshot.drivers[0]!.phone).toBe("15550100001");
     expect(snapshot.allies[0]!.location).toEqual({ lat: 10.9639, lng: -74.7964 });
-    expect(snapshot.catalog.find((c) => c.providerId === "AL-001" && c.serviceCode === "PINCHAZO")!.tariffCop).toBe(80000);
+    expect(
+      snapshot.catalog.find((c) => c.providerId === "AL-001" && c.serviceCode === "PINCHAZO")!.tariffCop,
+    ).toBe(80000);
     expect(snapshot.vehicles[0]!.tires[2]).toEqual({ position: "E2-IZQ-EXT", size: "295/80R22.5" });
     expect(snapshot.workshops[2]!.base).toBeUndefined();
     expect(snapshot.staff.find((s) => s.staffId === "STF-09")!.role).toBe("DIRECTOR");
@@ -46,21 +56,32 @@ describe("importCsv: validación por fila", () => {
 
   it("acepta alias de columnas y cabeceras con tildes/mayúsculas", () => {
     const csv = "Placa Vehículo;Cliente ID;Tipo\nabc-123;C1;bus";
-    const r = importCsv("vehiculos", csv, { columnAliases: { "Placa Vehículo": "placa", Tipo: "tipo_vehiculo" } });
+    const r = importCsv("vehiculos", csv, {
+      columnAliases: { "Placa Vehículo": "placa", Tipo: "tipo_vehiculo" },
+    });
     expect(r.errors).toEqual([]);
     expect(r.records[0]).toMatchObject({ plate: "ABC123", clientId: "C1", vehicleType: "bus", tires: [] });
   });
 
   it("valida enumeraciones de rol y tipo de recurso", () => {
-    expect(importCsv("personal", "persona_id,nombre,telefono,rol,prioridad,activo\nP1,X,3001234567,gerente,1,si").errors[0]!.message).toContain("rol");
     expect(
-      importCsv("catalogo", "servicio_codigo,servicio_nombre,tipo_recurso,recurso_id,tarifa_cop,incluye_iva,incluye_desplazamiento,es_cambio_llanta\nX,Y,grua,1,100,si,si,no").errors[0]!.message,
+      importCsv("personal", "persona_id,nombre,telefono,rol,prioridad,activo\nP1,X,3001234567,gerente,1,si")
+        .errors[0]!.message,
+    ).toContain("rol");
+    expect(
+      importCsv(
+        "catalogo",
+        "servicio_codigo,servicio_nombre,tipo_recurso,recurso_id,tarifa_cop,incluye_iva,incluye_desplazamiento,es_cambio_llanta\nX,Y,grua,1,100,si,si,no",
+      ).errors[0]!.message,
     ).toContain("tipo_recurso");
   });
 
   it("rechaza placas y llantas mal formadas", () => {
     const r = importCsv("vehiculos", "placa;cliente_id;llantas\nA1;C1;\nABC123;C1;E1-IZQ");
-    expect(r.errors.map((e) => e.message)).toEqual([expect.stringContaining("placa"), expect.stringContaining("llantas")]);
+    expect(r.errors.map((e) => e.message)).toEqual([
+      expect.stringContaining("placa"),
+      expect.stringContaining("llantas"),
+    ]);
   });
 
   it("reporta un CSV ilegible sin lanzar", () => {

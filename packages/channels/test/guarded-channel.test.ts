@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { GuardedMessagingChannel, InMemoryMessagingChannel, NoopVoiceChannel, parseOutboundMode } from "../src/index.js";
+import {
+  GuardedMessagingChannel,
+  InMemoryMessagingChannel,
+  NoopVoiceChannel,
+  parseOutboundMode,
+} from "../src/index.js";
 
 const msg = { type: "text", text: "hola" } as const;
 
@@ -7,9 +12,16 @@ describe("GuardedMessagingChannel", () => {
   it("en allowlist solo deja pasar números permitidos", async () => {
     const inner = new InMemoryMessagingChannel();
     const onBlocked = vi.fn();
-    const ch = new GuardedMessagingChannel(inner, { mode: "allowlist", allowlist: ["15550001111"], onBlocked });
+    const ch = new GuardedMessagingChannel(inner, {
+      mode: "allowlist",
+      allowlist: ["15550001111"],
+      onBlocked,
+    });
     expect((await ch.send("15550001111", msg)).status).toBe("sent");
-    expect(await ch.send("573001112233", msg)).toEqual({ status: "blocked", reason: "destinatario fuera de la lista permitida" });
+    expect(await ch.send("573001112233", msg)).toEqual({
+      status: "blocked",
+      reason: "destinatario fuera de la lista permitida",
+    });
     expect(inner.sent).toHaveLength(1);
     expect(onBlocked).toHaveBeenCalledOnce();
   });
@@ -50,7 +62,11 @@ describe("InMemoryMessagingChannel", () => {
 describe("NoopVoiceChannel", () => {
   it("registra la intención de llamar sin llamar", async () => {
     const voice = new NoopVoiceChannel();
-    const r = await voice.placeCall({ to: "573001112233", message: "Tienes un servicio pendiente", correlationId: "c1" });
+    const r = await voice.placeCall({
+      to: "573001112233",
+      message: "Tienes un servicio pendiente",
+      correlationId: "c1",
+    });
     expect(r.status).toBe("skipped");
     expect(voice.requested).toHaveLength(1);
     await expect(voice.transfer()).rejects.toThrow();

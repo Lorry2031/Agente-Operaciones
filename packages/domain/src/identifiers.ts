@@ -36,6 +36,9 @@ export function isStandardPlate(plate: string): boolean {
  * Conserva los últimos 4 dígitos para soporte y un hash corto estable para correlacionar.
  */
 export function redactPhone(phone: string, salt = process.env.LOG_HASH_SALT ?? ""): string {
-  const hash = createHash("sha256").update(salt + phone).digest("hex").slice(0, 10);
+  const hash = createHash("sha256")
+    .update(salt + phone)
+    .digest("hex")
+    .slice(0, 10);
   return `ph_${hash}_${phone.slice(-4)}`;
 }

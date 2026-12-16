@@ -1,4 +1,9 @@
-import { BatchWriteCommand, GetCommand, QueryCommand, type DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import {
+  BatchWriteCommand,
+  GetCommand,
+  QueryCommand,
+  type DynamoDBDocumentClient,
+} from "@aws-sdk/lib-dynamodb";
 import type { Ally, CatalogEntry, Client, Contact, Driver, Staff, Vehicle, Workshop } from "@lorry/domain";
 import { pickContact, type DirectoryProvider } from "../directory-provider.js";
 import type { EntityKind, EntityTypeMap } from "../csv/import-csv.js";
@@ -17,7 +22,10 @@ export interface DynamoDirectoryTables {
   catalogTable: string;
 }
 
-async function queryAll<T>(db: DynamoDBDocumentClient, input: ConstructorParameters<typeof QueryCommand>[0]): Promise<T[]> {
+async function queryAll<T>(
+  db: DynamoDBDocumentClient,
+  input: ConstructorParameters<typeof QueryCommand>[0],
+): Promise<T[]> {
   const items: T[] = [];
   let ExclusiveStartKey: Record<string, unknown> | undefined;
   do {
@@ -42,11 +50,16 @@ export class DynamoDirectory implements DirectoryProvider {
       KeyConditionExpression: "phone = :p",
       ExpressionAttributeValues: { ":p": phone },
     });
-    return pickContact(phone, items.map(itemToContact).filter((c): c is Contact => c !== null));
+    return pickContact(
+      phone,
+      items.map(itemToContact).filter((c): c is Contact => c !== null),
+    );
   }
 
   private async get<T>(pk: string): Promise<T | null> {
-    const res = await this.db.send(new GetCommand({ TableName: this.tables.directoryTable, Key: { pk, sk: "META" } }));
+    const res = await this.db.send(
+      new GetCommand({ TableName: this.tables.directoryTable, Key: { pk, sk: "META" } }),
+    );
     return res.Item ? ((res.Item as DirectoryItem).data as T) : null;
   }
 
@@ -136,22 +149,35 @@ export class DynamoDirectoryWriter {
     const items = records.map((r) =>
       isCatalog
         ? { ...toCatalogItem(r as CatalogEntry, importBatch), entityType: "CATALOG" }
-        : toDirectoryItem(kind as Exclude<EntityKind, "catalogo">, r as EntityTypeMap[Exclude<EntityKind, "catalogo">], importBatch),
+        : toDirectoryItem(
+            kind as Exclude<EntityKind, "catalogo">,
+            r as EntityTypeMap[Exclude<EntityKind, "catalogo">],
+            importBatch,
+          ),
     );
 
-    await this.batchWrite(table, items.map((Item) => ({ PutRequest: { Item } })));
+    await this.batchWrite(
+      table,
+      items.map((Item) => ({ PutRequest: { Item } })),
+    );
 
-    if (!options.prune) return { written: items.length, pruned: 0, pruneSkippedReason: "importación con errores" };
+    if (!options.prune)
+      return { written: items.length, pruned: 0, pruneSkippedReason: "importación con errores" };
 
     const existing = await queryAll<{ pk: string; sk: string; importBatch: string }>(this.db, {
       TableName: table,
       IndexName: "byType",
       KeyConditionExpression: "entityType = :t",
-      ExpressionAttributeValues: { ":t": isCatalog ? "CATALOG" : ENTITY_TYPE[kind as Exclude<EntityKind, "catalogo">] },
+      ExpressionAttributeValues: {
+        ":t": isCatalog ? "CATALOG" : ENTITY_TYPE[kind as Exclude<EntityKind, "catalogo">],
+      },
       ProjectionExpression: "pk, sk, importBatch",
     });
     const stale = existing.filter((i) => i.importBatch !== importBatch);
-    await this.batchWrite(table, stale.map((i) => ({ DeleteRequest: { Key: { pk: i.pk, sk: i.sk } } })));
+    await this.batchWrite(
+      table,
+      stale.map((i) => ({ DeleteRequest: { Key: { pk: i.pk, sk: i.sk } } })),
+    );
     return { written: items.length, pruned: stale.length };
   }
 
@@ -159,7 +185,8 @@ export class DynamoDirectoryWriter {
     for (let i = 0; i < requests.length; i += 25) {
       let pending: Record<string, unknown>[] | undefined = requests.slice(i, i + 25);
       for (let attempt = 0; pending && pending.length > 0; attempt++) {
-        if (attempt > 5) throw new Error(`BatchWrite: ${pending.length} elementos sin procesar tras reintentos`);
+        if (attempt > 5)
+          throw new Error(`BatchWrite: ${pending.length} elementos sin procesar tras reintentos`);
         if (attempt > 0) await new Promise((r) => setTimeout(r, 50 * 2 ** attempt));
         const res = await this.db.send(new BatchWriteCommand({ RequestItems: { [table]: pending } }));
         pending = res.UnprocessedItems?.[table] as Record<string, unknown>[] | undefined;

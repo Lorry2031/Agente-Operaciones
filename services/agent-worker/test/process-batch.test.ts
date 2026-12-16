@@ -15,14 +15,21 @@ const msg = (id: string, from = "15550100001"): InboundMessage => ({
 });
 
 const record = (body: unknown, group: string, id: string): SQSRecord =>
-  ({ messageId: id, body: typeof body === "string" ? body : JSON.stringify(body), attributes: { MessageGroupId: group } }) as unknown as SQSRecord;
+  ({
+    messageId: id,
+    body: typeof body === "string" ? body : JSON.stringify(body),
+    attributes: { MessageGroupId: group },
+  }) as unknown as SQSRecord;
 
 const logger = { info: vi.fn(), error: vi.fn() };
 
 describe("processBatch", () => {
   it("persiste todos los mensajes válidos", async () => {
     const store: MessageStore = { saveInbound: vi.fn(async () => true) };
-    const r = await processBatch([record(msg("a"), "g1", "s1"), record(msg("b"), "g2", "s2")], { store, logger });
+    const r = await processBatch([record(msg("a"), "g1", "s1"), record(msg("b"), "g2", "s2")], {
+      store,
+      logger,
+    });
     expect(r.batchItemFailures).toEqual([]);
     expect(store.saveInbound).toHaveBeenCalledTimes(2);
   });
@@ -44,7 +51,10 @@ describe("processBatch", () => {
 
   it("descarta mensajes malformados sin bloquear el grupo", async () => {
     const store: MessageStore = { saveInbound: vi.fn(async () => true) };
-    const r = await processBatch([record("{x", "A", "s1"), record({ foo: 1 }, "A", "s2"), record(msg("ok"), "A", "s3")], { store, logger });
+    const r = await processBatch(
+      [record("{x", "A", "s1"), record({ foo: 1 }, "A", "s2"), record(msg("ok"), "A", "s3")],
+      { store, logger },
+    );
     expect(r.batchItemFailures).toEqual([]);
     expect(store.saveInbound).toHaveBeenCalledOnce();
   });
@@ -56,7 +66,10 @@ describe("DynamoMessageStore", () => {
 
   it("guarda con claves de conversación y TTL de retención; reentrega → false", async () => {
     ddb.reset();
-    ddb.on(PutCommand).resolvesOnce({}).rejectsOnce(new ConditionalCheckFailedException({ message: "x", $metadata: {} }));
+    ddb
+      .on(PutCommand)
+      .resolvesOnce({})
+      .rejectsOnce(new ConditionalCheckFailedException({ message: "x", $metadata: {} }));
     const store = new DynamoMessageStore(db, "Messages", 365);
     expect(await store.saveInbound(msg("wamid.1"))).toBe(true);
     expect(await store.saveInbound(msg("wamid.1"))).toBe(false);

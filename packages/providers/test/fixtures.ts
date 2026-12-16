@@ -3,7 +3,9 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { isEntityKind, type EntityKind } from "../src/index.js";
 
-export const FIXTURE_DIR = fileURLToPath(new URL("../../../tools/simulator/fixtures/directorio", import.meta.url));
+export const FIXTURE_DIR = fileURLToPath(
+  new URL("../../../tools/simulator/fixtures/directorio", import.meta.url),
+);
 
 export function fixtureFiles(): Partial<Record<EntityKind, string>> {
   const files: Partial<Record<EntityKind, string>> = {};

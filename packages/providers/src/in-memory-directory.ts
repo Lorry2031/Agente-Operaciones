@@ -32,7 +32,13 @@ export class InMemoryDirectory implements DirectoryProvider {
         .map((a): Contact => ({ phone, role: "ALLY", name: a.name, refId: a.allyId })),
       ...this.data.drivers
         .filter((d) => d.phone === phone)
-        .map((d): Contact => ({ phone, role: "DRIVER", name: d.name, refId: d.driverId, clientId: d.clientId })),
+        .map((d): Contact => ({
+          phone,
+          role: "DRIVER",
+          name: d.name,
+          refId: d.driverId,
+          clientId: d.clientId,
+        })),
     ];
     return pickContact(phone, candidates);
   }

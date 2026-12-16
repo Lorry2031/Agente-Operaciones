@@ -62,7 +62,10 @@ export function buildMessagePayload(to: string, message: OutboundMessage): Recor
           body: { text: message.body },
           ...(message.footer ? { footer: { text: message.footer } } : {}),
           action: {
-            buttons: message.buttons.map((b) => ({ type: "reply", reply: { id: b.id, title: b.title.slice(0, 20) } })),
+            buttons: message.buttons.map((b) => ({
+              type: "reply",
+              reply: { id: b.id, title: b.title.slice(0, 20) },
+            })),
           },
         },
       };

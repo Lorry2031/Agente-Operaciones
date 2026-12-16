@@ -11,9 +11,7 @@ export interface OutboundCallRequest {
   correlationId: string;
 }
 
-export type CallResult =
-  | { status: "placed"; callId: string }
-  | { status: "skipped"; reason: string };
+export type CallResult = { status: "placed"; callId: string } | { status: "skipped"; reason: string };
 
 export interface VoiceChannel {
   placeCall(request: OutboundCallRequest): Promise<CallResult>;

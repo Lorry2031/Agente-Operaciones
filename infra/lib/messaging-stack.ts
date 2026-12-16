@@ -92,7 +92,9 @@ export class MessagingStack extends Stack {
       },
     });
     data.messagesTable.grantReadWriteData(this.worker);
-    this.worker.addEventSource(new SqsEventSource(this.inboundQueue, { batchSize: 10, reportBatchItemFailures: true }));
+    this.worker.addEventSource(
+      new SqsEventSource(this.inboundQueue, { batchSize: 10, reportBatchItemFailures: true }),
+    );
 
     new CfnOutput(this, "WebhookUrl", { value: `${this.api.apiEndpoint}/v1/webhooks/whatsapp` });
     new CfnOutput(this, "MetaSecretName", { value: metaSecret.secretName });

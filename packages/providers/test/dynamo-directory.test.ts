@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { mockClient } from "aws-sdk-client-mock";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { BatchWriteCommand, DynamoDBDocumentClient, GetCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
-import { DynamoDirectory, DynamoDirectoryWriter, snapshotFromCsv, toDirectoryItem, type DirectoryItem } from "../src/index.js";
+import {
+  DynamoDirectory,
+  DynamoDirectoryWriter,
+  snapshotFromCsv,
+  toDirectoryItem,
+  type DirectoryItem,
+} from "../src/index.js";
 import { fixtureFiles } from "./fixtures.js";
 
 const ddb = mockClient(DynamoDBDocumentClient);
@@ -30,8 +36,12 @@ describe("DynamoDirectory", () => {
   });
 
   it("resuelve vehículo + cliente", async () => {
-    ddb.on(GetCommand, { Key: { pk: "VEHICLE#TCA101", sk: "META" } }).resolves({ Item: toDirectoryItem("vehiculos", snapshot.vehicles[0]!, "b") });
-    ddb.on(GetCommand, { Key: { pk: "CLIENT#CLI-001", sk: "META" } }).resolves({ Item: toDirectoryItem("clientes", snapshot.clients[0]!, "b") });
+    ddb
+      .on(GetCommand, { Key: { pk: "VEHICLE#TCA101", sk: "META" } })
+      .resolves({ Item: toDirectoryItem("vehiculos", snapshot.vehicles[0]!, "b") });
+    ddb
+      .on(GetCommand, { Key: { pk: "CLIENT#CLI-001", sk: "META" } })
+      .resolves({ Item: toDirectoryItem("clientes", snapshot.clients[0]!, "b") });
     const r = await new DynamoDirectory(db, tables).getVehicle("TCA101");
     expect(r?.client.clientId).toBe("CLI-001");
     ddb.on(GetCommand, { Key: { pk: "VEHICLE#NOPE", sk: "META" } }).resolves({});
@@ -39,7 +49,12 @@ describe("DynamoDirectory", () => {
   });
 
   it("pagina el índice byType y filtra inactivos", async () => {
-    const [a1, a2, a3, a4] = snapshot.allies.map((a) => toDirectoryItem("aliados", a, "b")) as [DirectoryItem, DirectoryItem, DirectoryItem, DirectoryItem];
+    const [a1, a2, a3, a4] = snapshot.allies.map((a) => toDirectoryItem("aliados", a, "b")) as [
+      DirectoryItem,
+      DirectoryItem,
+      DirectoryItem,
+      DirectoryItem,
+    ];
     ddb
       .on(QueryCommand, { IndexName: "byType" })
       .resolvesOnce({ Items: [a1, a2], LastEvaluatedKey: { pk: "x" } })
@@ -59,21 +74,36 @@ describe("DynamoDirectoryWriter", () => {
       ],
     });
     const allies = Array.from({ length: 30 }, (_, i) => ({ ...snapshot.allies[0]!, allyId: `A${i}` }));
-    const summary = await new DynamoDirectoryWriter(db, tables).replaceEntity("aliados", allies, "nuevo", { prune: true });
+    const summary = await new DynamoDirectoryWriter(db, tables).replaceEntity("aliados", allies, "nuevo", {
+      prune: true,
+    });
     expect(summary).toEqual({ written: 30, pruned: 1 });
     const writes = ddb.commandCalls(BatchWriteCommand);
     expect(writes).toHaveLength(3); // 25 + 5 puts, 1 delete
-    expect(writes[2]!.args[0].input.RequestItems!.Directory![0]).toEqual({ DeleteRequest: { Key: { pk: "ALLY#AL-OLD", sk: "META" } } });
+    expect(writes[2]!.args[0].input.RequestItems!.Directory![0]).toEqual({
+      DeleteRequest: { Key: { pk: "ALLY#AL-OLD", sk: "META" } },
+    });
   });
 
   it("no poda si la importación tuvo errores", async () => {
     ddb.on(BatchWriteCommand).resolves({});
-    const summary = await new DynamoDirectoryWriter(db, tables).replaceEntity("catalogo", snapshot.catalog, "b", { prune: false });
+    const summary = await new DynamoDirectoryWriter(db, tables).replaceEntity(
+      "catalogo",
+      snapshot.catalog,
+      "b",
+      { prune: false },
+    );
     expect(summary.pruned).toBe(0);
     expect(summary.pruneSkippedReason).toBeDefined();
     expect(ddb.commandCalls(QueryCommand)).toHaveLength(0);
-    const item = ddb.commandCalls(BatchWriteCommand)[0]!.args[0].input.RequestItems!.ServiceCatalog![0] as { PutRequest: { Item: Record<string, unknown> } };
-    expect(item.PutRequest.Item).toMatchObject({ pk: "SERVICE#PINCHAZO", sk: "WORKSHOP#*", entityType: "CATALOG" });
+    const item = ddb.commandCalls(BatchWriteCommand)[0]!.args[0].input.RequestItems!.ServiceCatalog![0] as {
+      PutRequest: { Item: Record<string, unknown> };
+    };
+    expect(item.PutRequest.Item).toMatchObject({
+      pk: "SERVICE#PINCHAZO",
+      sk: "WORKSHOP#*",
+      entityType: "CATALOG",
+    });
   });
 
   it("reintenta elementos no procesados", async () => {
@@ -81,7 +111,9 @@ describe("DynamoDirectoryWriter", () => {
       .on(BatchWriteCommand)
       .resolvesOnce({ UnprocessedItems: { Directory: [{ PutRequest: { Item: { pk: "x" } } }] } })
       .resolves({});
-    await new DynamoDirectoryWriter(db, tables).replaceEntity("clientes", snapshot.clients, "b", { prune: false });
+    await new DynamoDirectoryWriter(db, tables).replaceEntity("clientes", snapshot.clients, "b", {
+      prune: false,
+    });
     expect(ddb.commandCalls(BatchWriteCommand)).toHaveLength(2);
   });
 

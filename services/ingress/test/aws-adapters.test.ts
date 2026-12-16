@@ -72,13 +72,19 @@ describe("S3RawEventStore", () => {
   it("escribe el cuerpo como JSON", async () => {
     s3.on(PutObjectCommand).resolves({});
     await new S3RawEventStore(new S3Client({ region: "us-east-1" }), "raw-bucket").put("k", "{}");
-    expect(s3.commandCalls(PutObjectCommand)[0]!.args[0].input).toMatchObject({ Bucket: "raw-bucket", Key: "k", ContentType: "application/json" });
+    expect(s3.commandCalls(PutObjectCommand)[0]!.args[0].input).toMatchObject({
+      Bucket: "raw-bucket",
+      Key: "k",
+      ContentType: "application/json",
+    });
   });
 });
 
 describe("cachedSecrets", () => {
   it("lee una vez y usa la caché", async () => {
-    sm.on(GetSecretValueCommand).resolves({ SecretString: JSON.stringify({ appSecret: "a", verifyToken: "v" }) });
+    sm.on(GetSecretValueCommand).resolves({
+      SecretString: JSON.stringify({ appSecret: "a", verifyToken: "v" }),
+    });
     const get = cachedSecrets(new SecretsManagerClient({ region: "us-east-1" }), "meta");
     expect(await get()).toEqual({ appSecret: "a", verifyToken: "v" });
     await get();
@@ -87,7 +93,9 @@ describe("cachedSecrets", () => {
 
   it("falla si el secreto está incompleto", async () => {
     sm.on(GetSecretValueCommand).resolves({ SecretString: JSON.stringify({ appSecret: "a" }) });
-    await expect(cachedSecrets(new SecretsManagerClient({ region: "us-east-1" }), "meta")()).rejects.toThrow("verifyToken");
+    await expect(cachedSecrets(new SecretsManagerClient({ region: "us-east-1" }), "meta")()).rejects.toThrow(
+      "verifyToken",
+    );
   });
 });
 
@@ -99,6 +107,11 @@ describe("toWebhookRequest", () => {
       body: Buffer.from('{"a":1}').toString("base64"),
       isBase64Encoded: true,
     } as unknown as APIGatewayProxyEventV2;
-    expect(toWebhookRequest(event)).toEqual({ method: "POST", headers: { "x-hub-signature-256": "sha256=abc" }, query: {}, rawBody: '{"a":1}' });
+    expect(toWebhookRequest(event)).toEqual({
+      method: "POST",
+      headers: { "x-hub-signature-256": "sha256=abc" },
+      query: {},
+      rawBody: '{"a":1}',
+    });
   });
 });

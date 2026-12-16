@@ -35,7 +35,12 @@ export async function handler(event: S3Event): Promise<void> {
 
     const report = await runImport({ key, csv, importBatch, writer });
     await s3.send(
-      new PutObjectCommand({ Bucket: bucket, Key: reportKey(report), Body: JSON.stringify(report, null, 2), ContentType: "application/json" }),
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: reportKey(report),
+        Body: JSON.stringify(report, null, 2),
+        ContentType: "application/json",
+      }),
     );
     const level = report.errors.length > 0 ? "warn" : "info";
     logger[level]("importación terminada", {

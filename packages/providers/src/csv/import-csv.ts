@@ -83,7 +83,8 @@ export function parseBool(raw: string | undefined, field: string): boolean {
 /** Pesos colombianos: enteros, se descartan símbolos y separadores de miles. */
 export function parseCop(raw: string | undefined, field: string): number {
   const v = (raw ?? "").trim();
-  if (/[.,]\d{1,2}$/.test(v)) throw new FieldError(`${field}: la tarifa en COP no debe tener centavos "${raw}"`);
+  if (/[.,]\d{1,2}$/.test(v))
+    throw new FieldError(`${field}: la tarifa en COP no debe tener centavos "${raw}"`);
   const digits = v.replace(/[^\d]/g, "");
   if (!digits) throw new FieldError(`${field}: valor en COP vacío o inválido "${raw}"`);
   return Number(digits);
@@ -186,7 +187,8 @@ const MAPPERS: { [K in EntityKind]: (row: Row) => unknown } = {
   catalogo: (r) => {
     const tipo = required(r, "tipo_recurso").toLowerCase();
     const providerType = tipo === "aliado" ? "ALLY" : tipo === "carro_taller" ? "WORKSHOP" : null;
-    if (!providerType) throw new FieldError(`tipo_recurso: debe ser "aliado" o "carro_taller", llegó "${tipo}"`);
+    if (!providerType)
+      throw new FieldError(`tipo_recurso: debe ser "aliado" o "carro_taller", llegó "${tipo}"`);
     return {
       serviceCode: required(r, "servicio_codigo").toUpperCase(),
       serviceName: required(r, "servicio_nombre"),
@@ -241,7 +243,11 @@ export function isEntityKind(value: string): value is EntityKind {
   return (ENTITY_KINDS as readonly string[]).includes(value);
 }
 
-export function importCsv<K extends EntityKind>(kind: K, csv: string, options: ImportOptions = {}): ImportResult<K> {
+export function importCsv<K extends EntityKind>(
+  kind: K,
+  csv: string,
+  options: ImportOptions = {},
+): ImportResult<K> {
   const aliases = options.columnAliases ?? {};
   let rows: Row[];
   try {
@@ -254,7 +260,12 @@ export function importCsv<K extends EntityKind>(kind: K, csv: string, options: I
       relax_column_count: true,
     }) as Row[];
   } catch (e) {
-    return { kind, records: [], errors: [{ row: 0, message: `CSV ilegible: ${(e as Error).message}` }], totalRows: 0 };
+    return {
+      kind,
+      records: [],
+      errors: [{ row: 0, message: `CSV ilegible: ${(e as Error).message}` }],
+      totalRows: 0,
+    };
   }
 
   const records: EntityTypeMap[K][] = [];

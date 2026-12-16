@@ -24,12 +24,43 @@ describe("parseWhatsAppWebhook", () => {
   it("normaliza imagen, audio, ubicación, botones, listas y respuestas de plantilla", () => {
     const { messages } = parseWhatsAppWebhook(
       webhookWith([
-        { ...base, id: "m1", type: "image", image: { id: "MEDIA1", mime_type: "image/jpeg", caption: "llanta" } },
-        { ...base, id: "m2", type: "audio", audio: { id: "MEDIA2", mime_type: "audio/ogg; codecs=opus", voice: true } },
-        { ...base, id: "m3", type: "location", location: { latitude: 10.96, longitude: -74.78, name: "Vía 40" } },
-        { ...base, id: "m4", type: "interactive", interactive: { type: "button_reply", button_reply: { id: "ORD:12:ACEPTAR", title: "Aceptar" } } },
-        { ...base, id: "m5", type: "interactive", interactive: { type: "list_reply", list_reply: { id: "APR:7:OPT2" } } },
-        { ...base, id: "m6", type: "button", button: { payload: "ORD:12:RECHAZAR", text: "Rechazar" }, context: { id: "wamid.ORDEN" } },
+        {
+          ...base,
+          id: "m1",
+          type: "image",
+          image: { id: "MEDIA1", mime_type: "image/jpeg", caption: "llanta" },
+        },
+        {
+          ...base,
+          id: "m2",
+          type: "audio",
+          audio: { id: "MEDIA2", mime_type: "audio/ogg; codecs=opus", voice: true },
+        },
+        {
+          ...base,
+          id: "m3",
+          type: "location",
+          location: { latitude: 10.96, longitude: -74.78, name: "Vía 40" },
+        },
+        {
+          ...base,
+          id: "m4",
+          type: "interactive",
+          interactive: { type: "button_reply", button_reply: { id: "ORD:12:ACEPTAR", title: "Aceptar" } },
+        },
+        {
+          ...base,
+          id: "m5",
+          type: "interactive",
+          interactive: { type: "list_reply", list_reply: { id: "APR:7:OPT2" } },
+        },
+        {
+          ...base,
+          id: "m6",
+          type: "button",
+          button: { payload: "ORD:12:RECHAZAR", text: "Rechazar" },
+          context: { id: "wamid.ORDEN" },
+        },
         { ...base, id: "m7", type: "sticker", sticker: { id: "x" } },
       ]),
     );
@@ -52,11 +83,28 @@ describe("parseWhatsAppWebhook", () => {
 
   it("extrae estados de entrega", () => {
     const { messages, statuses } = parseWhatsAppWebhook(
-      webhookWith([], [{ id: "wamid.OUT", status: "failed", timestamp: "1765900001", recipient_id: "573009998877", errors: [{ code: 131047 }] }]),
+      webhookWith(
+        [],
+        [
+          {
+            id: "wamid.OUT",
+            status: "failed",
+            timestamp: "1765900001",
+            recipient_id: "573009998877",
+            errors: [{ code: 131047 }],
+          },
+        ],
+      ),
     );
     expect(messages).toEqual([]);
     expect(statuses).toEqual([
-      { messageId: "wamid.OUT", status: "failed", recipient: "573009998877", timestamp: 1765900001000, errorCode: 131047 },
+      {
+        messageId: "wamid.OUT",
+        status: "failed",
+        recipient: "573009998877",
+        timestamp: 1765900001000,
+        errorCode: 131047,
+      },
     ]);
   });
 

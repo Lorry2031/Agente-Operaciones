@@ -32,13 +32,25 @@ function messageBody(m: SimMessage): Record<string, unknown> {
     case "location":
       return { ...base, type: "location", location: { latitude: c.lat, longitude: c.lng, name: c.name } };
     case "image":
-      return { ...base, type: "image", image: { id: c.mediaId, mime_type: "image/jpeg", caption: c.caption } };
+      return {
+        ...base,
+        type: "image",
+        image: { id: c.mediaId, mime_type: "image/jpeg", caption: c.caption },
+      };
     case "audio":
-      return { ...base, type: "audio", audio: { id: c.mediaId, mime_type: "audio/ogg; codecs=opus", voice: true } };
+      return {
+        ...base,
+        type: "audio",
+        audio: { id: c.mediaId, mime_type: "audio/ogg; codecs=opus", voice: true },
+      };
     case "button":
       return { ...base, type: "button", button: { payload: c.payload, text: c.text ?? c.payload } };
     case "interactive":
-      return { ...base, type: "interactive", interactive: { type: "button_reply", button_reply: { id: c.id, title: c.title ?? c.id } } };
+      return {
+        ...base,
+        type: "interactive",
+        interactive: { type: "button_reply", button_reply: { id: c.id, title: c.title ?? c.id } },
+      };
   }
 }
 
@@ -54,7 +66,10 @@ export function buildWebhook(messages: SimMessage[]): string {
             value: {
               messaging_product: "whatsapp",
               metadata: { display_phone_number: "15550000000", phone_number_id: SIM_PHONE_NUMBER_ID },
-              contacts: messages.map((m) => ({ wa_id: m.from, profile: { name: m.profileName ?? "Simulador" } })),
+              contacts: messages.map((m) => ({
+                wa_id: m.from,
+                profile: { name: m.profileName ?? "Simulador" },
+              })),
               messages: messages.map(messageBody),
             },
           },

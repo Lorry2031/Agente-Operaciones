@@ -14,7 +14,12 @@ function synth(context: Record<string, unknown> = {}) {
   const data = new DataStack(app, "Data", config, { env });
   const messaging = new MessagingStack(app, "Messaging", config, data, { env });
   const obs = new ObservabilityStack(app, "Obs", config, messaging, { env });
-  return { data: Template.fromStack(data), messaging: Template.fromStack(messaging), obs: Template.fromStack(obs), config };
+  return {
+    data: Template.fromStack(data),
+    messaging: Template.fromStack(messaging),
+    obs: Template.fromStack(obs),
+    config,
+  };
 }
 
 const t = synth();
@@ -50,13 +55,24 @@ describe("DataStack", () => {
 
   it("los buckets bloquean acceso público y exigen TLS; los crudos expiran", () => {
     t.data.allResourcesProperties("AWS::S3::Bucket", {
-      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true },
+      PublicAccessBlockConfiguration: {
+        BlockPublicAcls: true,
+        BlockPublicPolicy: true,
+        IgnorePublicAcls: true,
+        RestrictPublicBuckets: true,
+      },
     });
     t.data.hasResourceProperties("AWS::S3::Bucket", {
-      LifecycleConfiguration: { Rules: Match.arrayWith([Match.objectLike({ Prefix: "raw/", ExpirationInDays: 400 })]) },
+      LifecycleConfiguration: {
+        Rules: Match.arrayWith([Match.objectLike({ Prefix: "raw/", ExpirationInDays: 400 })]),
+      },
     });
     t.data.hasResourceProperties("AWS::S3::BucketPolicy", {
-      PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({ Effect: "Deny", Condition: { Bool: { "aws:SecureTransport": "false" } } })]) },
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({ Effect: "Deny", Condition: { Bool: { "aws:SecureTransport": "false" } } }),
+        ]),
+      },
     });
   });
 
@@ -65,7 +81,14 @@ describe("DataStack", () => {
       NotificationConfiguration: {
         LambdaFunctionConfigurations: [
           Match.objectLike({
-            Filter: { Key: { FilterRules: Match.arrayWith([{ Name: "suffix", Value: ".csv" }, { Name: "prefix", Value: "imports/" }]) } },
+            Filter: {
+              Key: {
+                FilterRules: Match.arrayWith([
+                  { Name: "suffix", Value: ".csv" },
+                  { Name: "prefix", Value: "imports/" },
+                ]),
+              },
+            },
           }),
         ],
       },
@@ -76,7 +99,9 @@ describe("DataStack", () => {
     t.data.hasResource("AWS::DynamoDB::Table", { DeletionPolicy: "Delete" });
     const prod = synth({ stage: "prod" });
     prod.data.allResources("AWS::DynamoDB::Table", { DeletionPolicy: Match.anyValue() });
-    expect(Object.values(prod.data.findResources("AWS::DynamoDB::Table", { DeletionPolicy: "Retain" })).length).toBe(5);
+    expect(
+      Object.values(prod.data.findResources("AWS::DynamoDB::Table", { DeletionPolicy: "Retain" })).length,
+    ).toBe(5);
   });
 });
 
@@ -121,7 +146,12 @@ describe("MessagingStack", () => {
 
   it("el worker arranca en dry-run y apunta a Claude en Bedrock", () => {
     t.messaging.hasResourceProperties("AWS::Lambda::Function", {
-      Environment: { Variables: Match.objectLike({ OUTBOUND_MODE: "dry-run", LLM_MODEL_ID: "anthropic.claude-sonnet-5-5" }) },
+      Environment: {
+        Variables: Match.objectLike({
+          OUTBOUND_MODE: "dry-run",
+          LLM_MODEL_ID: "anthropic.claude-sonnet-5-5",
+        }),
+      },
     });
   });
 });
@@ -129,7 +159,10 @@ describe("MessagingStack", () => {
 describe("ObservabilityStack", () => {
   it("crea alarmas de errores, 5xx, DLQ y antigüedad de la cola", () => {
     t.obs.resourceCountIs("AWS::CloudWatch::Alarm", 5);
-    t.obs.hasResourceProperties("AWS::CloudWatch::Alarm", { MetricName: "ApproximateAgeOfOldestMessage", Threshold: 60 });
+    t.obs.hasResourceProperties("AWS::CloudWatch::Alarm", {
+      MetricName: "ApproximateAgeOfOldestMessage",
+      Threshold: 60,
+    });
   });
 });
 

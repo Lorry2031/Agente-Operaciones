@@ -24,7 +24,10 @@ function printReport(report: DeliveryReport): void {
   console.log(`  ← webhook: HTTP ${report.response.statusCode} ${report.response.body}`);
   if (report.processed.length === 0) console.log("  (nada nuevo para el worker)");
   for (const { message, contact } of report.processed) {
-    const who = contact.role === "UNKNOWN" ? "NO REGISTRADO" : `${contact.role} ${contact.name ?? ""} (${contact.refId})`;
+    const who =
+      contact.role === "UNKNOWN"
+        ? "NO REGISTRADO"
+        : `${contact.role} ${contact.name ?? ""} (${contact.refId})`;
     console.log(`  ✓ worker: ${message.content.type} de ${message.from} → ${who}`);
   }
 }
@@ -58,7 +61,8 @@ async function cmdDirectorio(dir: string): Promise<number> {
   }
   console.log("\nContactos para simular:");
   for (const s of await directory.listStaff()) console.log(`  ${s.phone}  ${s.role.padEnd(11)} ${s.name}`);
-  for (const w of await directory.listActiveWorkshops()) console.log(`  ${w.driverPhone}  WORKSHOP    ${w.name} (${w.driverName})`);
+  for (const w of await directory.listActiveWorkshops())
+    console.log(`  ${w.driverPhone}  WORKSHOP    ${w.name} (${w.driverName})`);
   for (const a of await directory.listActiveAllies()) console.log(`  ${a.phone}  ALLY        ${a.name}`);
   return failed ? 1 : 0;
 }
@@ -126,7 +130,9 @@ async function cmdRepl(initialFrom: string | undefined, dir: string): Promise<nu
       } else console.log("  teléfono inválido");
       return;
     } else if (cmd === "/cola") {
-      console.log(`  encolados: ${pipeline.queue.messages.length} · persistidos: ${pipeline.stored.length} · crudos en S3: ${pipeline.rawStore.objects.size}`);
+      console.log(
+        `  encolados: ${pipeline.queue.messages.length} · persistidos: ${pipeline.stored.length} · crudos en S3: ${pipeline.rawStore.objects.size}`,
+      );
       return;
     } else if (cmd === "/dup") {
       if (!last) {

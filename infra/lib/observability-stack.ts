@@ -14,9 +14,17 @@ import type { MessagingStack } from "./messaging-stack.js";
 export class ObservabilityStack extends Stack {
   readonly alarmTopic: Topic;
 
-  constructor(scope: Construct, id: string, config: StageConfig, messaging: MessagingStack, props?: StackProps) {
+  constructor(
+    scope: Construct,
+    id: string,
+    config: StageConfig,
+    messaging: MessagingStack,
+    props?: StackProps,
+  ) {
     super(scope, id, props);
-    this.alarmTopic = new Topic(this, "AlarmTopic", { displayName: `Lorry Operaciones ${config.stage} - alarmas` });
+    this.alarmTopic = new Topic(this, "AlarmTopic", {
+      displayName: `Lorry Operaciones ${config.stage} - alarmas`,
+    });
     if (config.alarmEmail) this.alarmTopic.addSubscription(new EmailSubscription(config.alarmEmail));
     const action = new SnsAction(this.alarmTopic);
 
@@ -60,6 +68,11 @@ export class ObservabilityStack extends Stack {
       60,
       "Mensajes esperando más de 60 s en la cola: el conductor no está recibiendo respuesta.",
     );
-    alarm("WorkerErrors", messaging.worker.metricErrors({ period: Duration.minutes(5) }), 1, "Errores en el agent-worker.");
+    alarm(
+      "WorkerErrors",
+      messaging.worker.metricErrors({ period: Duration.minutes(5) }),
+      1,
+      "Errores en el agent-worker.",
+    );
   }
 }

@@ -32,12 +32,19 @@ export const SCENARIOS = {
     const m = msg("15550100001", { type: "text", text: "Se me pinchó una llanta en la Circunvalar" });
     const first = await pipeline.deliver([m]);
     const retry = await pipeline.deliver([m]);
-    const sameBatchDup = await pipeline.deliver([msg("15550100002", { type: "text", text: "hola" }, "wamid.X"), msg("15550100002", { type: "text", text: "hola" }, "wamid.X")]);
+    const sameBatchDup = await pipeline.deliver([
+      msg("15550100002", { type: "text", text: "hola" }, "wamid.X"),
+      msg("15550100002", { type: "text", text: "hola" }, "wamid.X"),
+    ]);
     const results = [
       check(log, first.processed.length === 1, "el primer envío llega al worker"),
       check(log, retry.processed.length === 0, "el reintento de Meta se descarta en el ingreso"),
       check(log, JSON.parse(retry.response.body).duplicates === 1, "el ingreso reporta 1 duplicado"),
-      check(log, sameBatchDup.processed.length === 1, "un duplicado dentro del mismo webhook también se descarta"),
+      check(
+        log,
+        sameBatchDup.processed.length === 1,
+        "un duplicado dentro del mismo webhook también se descarta",
+      ),
       check(log, pipeline.stored.length === 2, "solo quedan 2 mensajes persistidos"),
     ];
     return { passed: results.every(Boolean), log };
@@ -74,7 +81,11 @@ export const SCENARIOS = {
     ]);
     const types = r.processed.map((p) => p.message.content.type);
     const results = [
-      check(log, types.join(",") === "text,location,image,audio", `se normalizan en orden: ${types.join(", ")}`),
+      check(
+        log,
+        types.join(",") === "text,location,image,audio",
+        `se normalizan en orden: ${types.join(", ")}`,
+      ),
       check(log, pipeline.rawStore.objects.size === 1, "el webhook crudo queda auditado"),
     ];
     return { passed: results.every(Boolean), log };
@@ -86,13 +97,20 @@ export const SCENARIOS = {
     const r = await pipeline.deliver([msg("15550100001", { type: "text", text: "hola" })], { tamper: true });
     const results = [
       check(log, r.response.statusCode === 401, "el ingreso responde 401"),
-      check(log, pipeline.queue.messages.length === 0 && pipeline.rawStore.objects.size === 0, "no se encola ni se persiste nada"),
+      check(
+        log,
+        pipeline.queue.messages.length === 0 && pipeline.rawStore.objects.size === 0,
+        "no se encola ni se persiste nada",
+      ),
     ];
     return { passed: results.every(Boolean), log };
   },
 } satisfies Record<string, Scenario>;
 
-export async function runScenario(name: keyof typeof SCENARIOS, directory: DirectoryProvider): Promise<ScenarioResult> {
+export async function runScenario(
+  name: keyof typeof SCENARIOS,
+  directory: DirectoryProvider,
+): Promise<ScenarioResult> {
   const scenario: Scenario = SCENARIOS[name];
   return scenario(new LocalPipeline(directory), directory);
 }

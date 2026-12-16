@@ -33,20 +33,35 @@ export function haversineMeters(a: GeoPoint, b: GeoPoint): number {
  */
 export class HaversineEtaProvider implements EtaProvider {
   constructor(
-    private readonly options: { avgSpeedKmh: number; detourFactor: number } = { avgSpeedKmh: 35, detourFactor: 1.4 },
+    private readonly options: { avgSpeedKmh: number; detourFactor: number } = {
+      avgSpeedKmh: 35,
+      detourFactor: 1.4,
+    },
   ) {}
 
-  async estimate(origins: Array<{ id: string; point: GeoPoint }>, destination: GeoPoint): Promise<EtaEstimate[]> {
+  async estimate(
+    origins: Array<{ id: string; point: GeoPoint }>,
+    destination: GeoPoint,
+  ): Promise<EtaEstimate[]> {
     const mps = (this.options.avgSpeedKmh * 1000) / 3600;
     return origins.map(({ id, point }) => {
       const distanceMeters = Math.round(haversineMeters(point, destination) * this.options.detourFactor);
-      return { destinationId: id, distanceMeters, durationSeconds: Math.round(distanceMeters / mps), source: "haversine" };
+      return {
+        destinationId: id,
+        distanceMeters,
+        durationSeconds: Math.round(distanceMeters / mps),
+        source: "haversine",
+      };
     });
   }
 }
 
 /** Los N orígenes más cercanos en línea recta: pre-filtro antes de pagar llamadas a la API de rutas. */
-export function nearestByStraightLine<T extends { point: GeoPoint }>(origins: T[], destination: GeoPoint, n: number): T[] {
+export function nearestByStraightLine<T extends { point: GeoPoint }>(
+  origins: T[],
+  destination: GeoPoint,
+  n: number,
+): T[] {
   return origins
     .map((o) => ({ o, d: haversineMeters(o.point, destination) }))
     .sort((x, y) => x.d - y.d)

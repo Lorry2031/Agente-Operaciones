@@ -27,11 +27,22 @@ function setup(overrides: { queue?: InMemoryQueue; rawStore?: InMemoryRawStore }
 function payload(messages: unknown[], statuses: unknown[] = []) {
   return JSON.stringify({
     object: "whatsapp_business_account",
-    entry: [{ id: "W", changes: [{ field: "messages", value: { metadata: { phone_number_id: "PN" }, messages, statuses } }] }],
+    entry: [
+      {
+        id: "W",
+        changes: [{ field: "messages", value: { metadata: { phone_number_id: "PN" }, messages, statuses } }],
+      },
+    ],
   });
 }
 
-const text = (id: string, from = "15550100001") => ({ from, id, timestamp: "1765900000", type: "text", text: { body: "hola" } });
+const text = (id: string, from = "15550100001") => ({
+  from,
+  id,
+  timestamp: "1765900000",
+  type: "text",
+  text: { body: "hola" },
+});
 
 function post(body: string, signature = signMetaPayload(body, SECRETS.appSecret)): WebhookRequest {
   return { method: "POST", headers: { "x-hub-signature-256": signature }, query: {}, rawBody: body };
@@ -40,7 +51,12 @@ function post(body: string, signature = signMetaPayload(body, SECRETS.appSecret)
 describe("verificación de suscripción (GET)", () => {
   it("devuelve el challenge con el token correcto", async () => {
     const r = await handleWebhook(
-      { method: "GET", headers: {}, rawBody: "", query: { "hub.mode": "subscribe", "hub.verify_token": SECRETS.verifyToken, "hub.challenge": "12345" } },
+      {
+        method: "GET",
+        headers: {},
+        rawBody: "",
+        query: { "hub.mode": "subscribe", "hub.verify_token": SECRETS.verifyToken, "hub.challenge": "12345" },
+      },
       setup(),
     );
     expect(r).toMatchObject({ statusCode: 200, body: "12345" });
@@ -53,7 +69,9 @@ describe("verificación de suscripción (GET)", () => {
       { "hub.mode": "unsubscribe", "hub.verify_token": SECRETS.verifyToken, "hub.challenge": "1" },
       { "hub.mode": "subscribe", "hub.verify_token": SECRETS.verifyToken },
     ]) {
-      expect((await handleWebhook({ method: "GET", headers: {}, rawBody: "", query }, deps)).statusCode).toBe(403);
+      expect((await handleWebhook({ method: "GET", headers: {}, rawBody: "", query }, deps)).statusCode).toBe(
+        403,
+      );
     }
   });
 });
@@ -121,7 +139,18 @@ describe("recepción de mensajes (POST)", () => {
 
   it("registra entregas fallidas sin exponer el teléfono completo", async () => {
     const deps = setup();
-    const body = payload([], [{ id: "wamid.OUT", status: "failed", timestamp: "1", recipient_id: "15550100001", errors: [{ code: 131026 }] }]);
+    const body = payload(
+      [],
+      [
+        {
+          id: "wamid.OUT",
+          status: "failed",
+          timestamp: "1",
+          recipient_id: "15550100001",
+          errors: [{ code: 131026 }],
+        },
+      ],
+    );
     const r = await handleWebhook(post(body), deps);
     expect(JSON.parse(r.body)).toMatchObject({ statuses: 1, received: 0 });
     const [, extra] = deps.logger.warn.mock.calls[0]!;
@@ -135,7 +164,9 @@ describe("recepción de mensajes (POST)", () => {
   });
 
   it("responde 405 a otros métodos", async () => {
-    expect((await handleWebhook({ method: "PUT", headers: {}, query: {}, rawBody: "" }, setup())).statusCode).toBe(405);
+    expect(
+      (await handleWebhook({ method: "PUT", headers: {}, query: {}, rawBody: "" }, setup())).statusCode,
+    ).toBe(405);
   });
 });
 

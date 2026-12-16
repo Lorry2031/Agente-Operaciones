@@ -13,7 +13,13 @@ describe("simulador", () => {
 
   it("los webhooks simulados los entiende el parser real", () => {
     const body = buildWebhook([
-      { from: "1", id: "a", timestamp: 1, content: { type: "button", payload: "ORD:1:A" }, replyTo: "wamid.ORDEN" },
+      {
+        from: "1",
+        id: "a",
+        timestamp: 1,
+        content: { type: "button", payload: "ORD:1:A" },
+        replyTo: "wamid.ORDEN",
+      },
       { from: "1", id: "b", timestamp: 1, content: { type: "interactive", id: "APR:1:OK" } },
     ]);
     const { messages } = parseWhatsAppWebhook(JSON.parse(body));

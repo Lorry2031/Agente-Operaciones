@@ -61,15 +61,34 @@ export function toDirectoryItem<K extends Exclude<EntityKind, "catalogo">>(
     }
     case "conductores": {
       const r = record as EntityTypeMap["conductores"];
-      return { ...base, pk: directoryKey(kind, r.driverId), phone: r.phone, contactRole: "DRIVER", contactName: r.name, clientId: r.clientId };
+      return {
+        ...base,
+        pk: directoryKey(kind, r.driverId),
+        phone: r.phone,
+        contactRole: "DRIVER",
+        contactName: r.name,
+        clientId: r.clientId,
+      };
     }
     case "carros_taller": {
       const r = record as EntityTypeMap["carros_taller"];
-      return { ...base, pk: directoryKey(kind, r.workshopId), phone: r.driverPhone, contactRole: "WORKSHOP", contactName: r.driverName };
+      return {
+        ...base,
+        pk: directoryKey(kind, r.workshopId),
+        phone: r.driverPhone,
+        contactRole: "WORKSHOP",
+        contactName: r.driverName,
+      };
     }
     case "aliados": {
       const r = record as EntityTypeMap["aliados"];
-      return { ...base, pk: directoryKey(kind, r.allyId), phone: r.phone, contactRole: "ALLY", contactName: r.name };
+      return {
+        ...base,
+        pk: directoryKey(kind, r.allyId),
+        phone: r.phone,
+        contactRole: "ALLY",
+        contactName: r.name,
+      };
     }
     case "personal": {
       const r = record as EntityTypeMap["personal"];
@@ -85,7 +104,12 @@ export function toDirectoryItem<K extends Exclude<EntityKind, "catalogo">>(
 }
 
 export function toCatalogItem(entry: CatalogEntry, importBatch: string): CatalogItem {
-  return { pk: `SERVICE#${entry.serviceCode}`, sk: `${entry.providerType}#${entry.providerId}`, importBatch, data: entry };
+  return {
+    pk: `SERVICE#${entry.serviceCode}`,
+    sk: `${entry.providerType}#${entry.providerId}`,
+    importBatch,
+    data: entry,
+  };
 }
 
 export function itemToContact(item: DirectoryItem): Contact | null {

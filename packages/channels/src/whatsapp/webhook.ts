@@ -13,7 +13,9 @@ const MessageSchema = z.looseObject({
   type: z.string(),
   context: z.looseObject({ id: z.string().optional() }).optional(),
   text: z.looseObject({ body: z.string() }).optional(),
-  image: z.looseObject({ id: z.string(), mime_type: z.string().optional(), caption: z.string().optional() }).optional(),
+  image: z
+    .looseObject({ id: z.string(), mime_type: z.string().optional(), caption: z.string().optional() })
+    .optional(),
   audio: z.looseObject({ id: z.string(), mime_type: z.string().optional() }).optional(),
   location: z
     .looseObject({
@@ -52,7 +54,9 @@ const WebhookSchema = z.looseObject({
           value: z.looseObject({
             metadata: z.looseObject({ phone_number_id: z.string() }).optional(),
             contacts: z
-              .array(z.looseObject({ wa_id: z.string(), profile: z.looseObject({ name: z.string() }).optional() }))
+              .array(
+                z.looseObject({ wa_id: z.string(), profile: z.looseObject({ name: z.string() }).optional() }),
+              )
               .optional(),
             messages: z.array(MessageSchema).optional(),
             statuses: z.array(StatusSchema).optional(),

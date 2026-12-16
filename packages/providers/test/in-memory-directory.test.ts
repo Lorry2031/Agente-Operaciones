@@ -6,7 +6,11 @@ const dir = new InMemoryDirectory(snapshotFromCsv(fixtureFiles()).snapshot);
 
 describe("InMemoryDirectory", () => {
   it("identifica cada rol por teléfono", async () => {
-    expect(await dir.identifyContact("15550100001")).toMatchObject({ role: "DRIVER", refId: "CON-001", clientId: "CLI-001" });
+    expect(await dir.identifyContact("15550100001")).toMatchObject({
+      role: "DRIVER",
+      refId: "CON-001",
+      clientId: "CLI-001",
+    });
     expect(await dir.identifyContact("15550100101")).toMatchObject({ role: "WORKSHOP", refId: "CT-01" });
     expect(await dir.identifyContact("15550100201")).toMatchObject({ role: "ALLY", refId: "AL-001" });
     expect(await dir.identifyContact("15550100301")).toMatchObject({ role: "COORDINATOR", refId: "STF-01" });
@@ -40,8 +44,18 @@ describe("InMemoryDirectory", () => {
 describe("pickContact", () => {
   it("prioriza personal sobre recursos y conductores", () => {
     const p = "1";
-    expect(pickContact(p, [{ phone: p, role: "DRIVER" }, { phone: p, role: "COORDINATOR" }]).role).toBe("COORDINATOR");
-    expect(pickContact(p, [{ phone: p, role: "DRIVER" }, { phone: p, role: "ALLY" }]).role).toBe("ALLY");
+    expect(
+      pickContact(p, [
+        { phone: p, role: "DRIVER" },
+        { phone: p, role: "COORDINATOR" },
+      ]).role,
+    ).toBe("COORDINATOR");
+    expect(
+      pickContact(p, [
+        { phone: p, role: "DRIVER" },
+        { phone: p, role: "ALLY" },
+      ]).role,
+    ).toBe("ALLY");
     expect(pickContact(p, []).role).toBe("UNKNOWN");
   });
 });

@@ -47,29 +47,50 @@ export class LocalPipeline {
     const signature = signMetaPayload(options.tamper ? rawBody + " " : rawBody, SIM_SECRETS.appSecret);
     const response = await handleWebhook(
       { method: "POST", headers: { "x-hub-signature-256": signature }, query: {}, rawBody },
-      { secrets: async () => SIM_SECRETS, dedup: this.dedup, rawStore: this.rawStore, queue: this.queue, logger: silentLogger },
+      {
+        secrets: async () => SIM_SECRETS,
+        dedup: this.dedup,
+        rawStore: this.rawStore,
+        queue: this.queue,
+        logger: silentLogger,
+      },
     );
 
     const pending = this.queue.messages.slice(this.drained);
     this.drained = this.queue.messages.length;
     const records = pending.map(
-      (m, i) => ({ messageId: `sqs-${this.drained}-${i}`, body: JSON.stringify(m), attributes: { MessageGroupId: m.from } }) as unknown as SQSRecord,
+      (m, i) =>
+        ({
+          messageId: `sqs-${this.drained}-${i}`,
+          body: JSON.stringify(m),
+          attributes: { MessageGroupId: m.from },
+        }) as unknown as SQSRecord,
     );
     await processBatch(records, { store: this.store, logger: silentLogger });
 
     const processed = await Promise.all(
-      pending.map(async (message) => ({ message, contact: await this.directory.identifyContact(message.from) })),
+      pending.map(async (message) => ({
+        message,
+        contact: await this.directory.identifyContact(message.from),
+      })),
     );
     return { response, processed };
   }
 }
 
 /** Envía un webhook firmado a un endpoint desplegado (staging). El secreto llega por variable de entorno. */
-export async function deliverRemote(url: string, appSecret: string, messages: SimMessage[]): Promise<{ status: number; body: string }> {
+export async function deliverRemote(
+  url: string,
+  appSecret: string,
+  messages: SimMessage[],
+): Promise<{ status: number; body: string }> {
   const rawBody = buildWebhook(messages);
   const res = await fetch(url, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-hub-signature-256": signMetaPayload(rawBody, appSecret) },
+    headers: {
+      "content-type": "application/json",
+      "x-hub-signature-256": signMetaPayload(rawBody, appSecret),
+    },
     body: rawBody,
   });
   return { status: res.status, body: await res.text() };

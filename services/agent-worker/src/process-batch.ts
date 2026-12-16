@@ -14,7 +14,10 @@ export interface WorkerLogger {
  * Con SQS FIFO, si un mensaje falla hay que reportarlo y también todos los siguientes del mismo grupo,
  * para no procesar una conversación fuera de orden.
  */
-export async function processBatch(records: SQSRecord[], deps: { store: MessageStore; logger: WorkerLogger }): Promise<SQSBatchResponse> {
+export async function processBatch(
+  records: SQSRecord[],
+  deps: { store: MessageStore; logger: WorkerLogger },
+): Promise<SQSBatchResponse> {
   const failedGroups = new Set<string>();
   const batchItemFailures: SQSBatchResponse["batchItemFailures"] = [];
 
@@ -28,7 +31,9 @@ export async function processBatch(records: SQSRecord[], deps: { store: MessageS
     if (!parsed.success) {
       // Un mensaje malformado nunca se va a arreglar con reintentos: se registra y se descarta
       // (el crudo sigue en S3). No bloquea la conversación.
-      deps.logger.error("mensaje de la cola con formato inválido; se descarta", { sqsMessageId: record.messageId });
+      deps.logger.error("mensaje de la cola con formato inválido; se descarta", {
+        sqsMessageId: record.messageId,
+      });
       continue;
     }
     try {

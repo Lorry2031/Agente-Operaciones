@@ -119,7 +119,12 @@ export async function handleWebhook(req: WebhookRequest, deps: IngressDeps): Pro
     throw e;
   }
 
-  const summary: IngressSummary = { received: parsed.messages.length, enqueued: 0, duplicates: 0, statuses: parsed.statuses.length };
+  const summary: IngressSummary = {
+    received: parsed.messages.length,
+    enqueued: 0,
+    duplicates: 0,
+    statuses: parsed.statuses.length,
+  };
 
   for (const message of parsed.messages) {
     const log = { messageId: message.messageId, from: redactPhone(message.from), type: message.content.type };
@@ -134,7 +139,10 @@ export async function handleWebhook(req: WebhookRequest, deps: IngressDeps): Pro
       deps.logger.info("mensaje encolado", log);
     } catch (e) {
       await deps.dedup.release(message.messageId);
-      deps.logger.error("fallo al encolar; se libera la deduplicación para el reintento", { ...log, error: String(e) });
+      deps.logger.error("fallo al encolar; se libera la deduplicación para el reintento", {
+        ...log,
+        error: String(e),
+      });
       throw e;
     }
   }

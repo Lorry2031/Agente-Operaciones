@@ -7,9 +7,7 @@
     "rawEventRetentionDays": 400,
     "messageRetentionDays": 365,
     "@aws-cdk/aws-lambda:recognizeLayerVersion": true,
-    "@aws-cdk/core:target-partitions": [
-      "aws"
-    ],
+    "@aws-cdk/core:target-partitions": ["aws"],
     "@aws-cdk/core:defaultCrossStackReferences": "strong"
   },
   "notices": false,

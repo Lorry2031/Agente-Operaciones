@@ -83,7 +83,10 @@ export function cachedSecrets(sm: SecretsManagerClient, secretId: string, ttlMs 
     if (!parsed.appSecret || !parsed.verifyToken) {
       throw new Error(`el secreto ${secretId} debe contener appSecret y verifyToken`);
     }
-    cache = { value: { appSecret: parsed.appSecret, verifyToken: parsed.verifyToken }, expires: Date.now() + ttlMs };
+    cache = {
+      value: { appSecret: parsed.appSecret, verifyToken: parsed.verifyToken },
+      expires: Date.now() + ttlMs,
+    };
     return cache.value;
   };
 }

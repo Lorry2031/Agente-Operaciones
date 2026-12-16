@@ -1,4 +1,11 @@
-import { importCsv, isEntityKind, type EntityKind, type ImportOptions, type RowError, type WriteSummary } from "@lorry/providers";
+import {
+  importCsv,
+  isEntityKind,
+  type EntityKind,
+  type ImportOptions,
+  type RowError,
+  type WriteSummary,
+} from "@lorry/providers";
 
 /**
  * Importación de un archivo del directorio. Convención de llaves en S3:
@@ -8,7 +15,12 @@ import { importCsv, isEntityKind, type EntityKind, type ImportOptions, type RowE
  */
 
 export interface EntityWriter {
-  replaceEntity(kind: EntityKind, records: unknown[], importBatch: string, options: { prune: boolean }): Promise<WriteSummary>;
+  replaceEntity(
+    kind: EntityKind,
+    records: unknown[],
+    importBatch: string,
+    options: { prune: boolean },
+  ): Promise<WriteSummary>;
 }
 
 export interface ImportReport {

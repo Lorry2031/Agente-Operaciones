@@ -1,5 +1,12 @@
 import { Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
-import { AttributeType, BillingMode, ProjectionType, Table, TableEncryption, type TableProps } from "aws-cdk-lib/aws-dynamodb";
+import {
+  AttributeType,
+  BillingMode,
+  ProjectionType,
+  Table,
+  TableEncryption,
+  type TableProps,
+} from "aws-cdk-lib/aws-dynamodb";
 import { BlockPublicAccess, Bucket, BucketEncryption, EventType, StorageClass } from "aws-cdk-lib/aws-s3";
 import { LambdaDestination } from "aws-cdk-lib/aws-s3-notifications";
 import { Construct } from "constructs";
@@ -20,7 +27,12 @@ export class DataStack extends Stack {
   readonly mediaBucket: Bucket;
   readonly importsBucket: Bucket;
 
-  constructor(scope: Construct, id: string, private readonly config: StageConfig, props?: StackProps) {
+  constructor(
+    scope: Construct,
+    id: string,
+    private readonly config: StageConfig,
+    props?: StackProps,
+  ) {
     super(scope, id, props);
     const removalPolicy = config.isProduction ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
     const table = (name: string, props: Omit<TableProps, "billingMode">) =>
