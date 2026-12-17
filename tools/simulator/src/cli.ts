@@ -4,6 +4,7 @@ import { stdin, stdout } from "node:process";
 import { parseArgs } from "node:util";
 import { normalizePhone } from "@lorry/domain";
 import { DEFAULT_FIXTURES, loadDirectory } from "./directory-loader.js";
+import { EngineSession } from "./engine-session.js";
 import { LocalPipeline, deliverRemote, type DeliveryReport } from "./local-pipeline.js";
 import { newMessageId, type SimContent, type SimMessage } from "./meta-payload.js";
 import { SCENARIOS, runScenario } from "./scenarios.js";
@@ -17,7 +18,11 @@ Uso:
         contenido: --texto "..." | --ubicacion "lat,lng" | --foto | --audio | --boton <payload>
         --url envía a un endpoint desplegado (requiere SIM_META_APP_SECRET en el entorno)
   pnpm sim escenario <nombre>                       Ejecuta un escenario (${Object.keys(SCENARIOS).join(", ")})
-  pnpm sim repl [--de <tel>]                        Conversación interactiva
+  pnpm sim repl [--de <tel>] [--bedrock]            Conversación con el motor real y tiempo virtual
+        --bedrock usa Claude en Amazon Bedrock con tus credenciales AWS locales (opcional).
+        Sin --bedrock, completa el diagnóstico con /datos y despacha con /despachar.
+
+Los mensajes salientes nunca salen del simulador: se muestran en pantalla.
 `;
 
 function printReport(report: DeliveryReport): void {
@@ -45,8 +50,8 @@ function contentFromFlags(v: Record<string, string | boolean | undefined>): SimC
   return null;
 }
 
-function simMessage(from: string, content: SimContent): SimMessage {
-  return { from, id: newMessageId(), timestamp: Math.floor(Date.now() / 1000), content };
+function simMessage(from: string, content: SimContent, nowMs = Date.now()): SimMessage {
+  return { from, id: newMessageId(), timestamp: Math.floor(nowMs / 1000), content };
 }
 
 async function cmdDirectorio(dir: string): Promise<number> {
@@ -90,16 +95,29 @@ async function cmdEnviar(values: Record<string, string | boolean | undefined>): 
   return 0;
 }
 
-async function cmdRepl(initialFrom: string | undefined, dir: string): Promise<number> {
+async function cmdRepl(initialFrom: string | undefined, dir: string, bedrock: boolean): Promise<number> {
   const { directory } = loadDirectory(dir);
-  const pipeline = new LocalPipeline(directory);
+  const session = new EngineSession(directory, {
+    ...(bedrock
+      ? {
+          bedrock: {
+            region: process.env.AWS_REGION ?? "us-east-1",
+            model: process.env.LLM_MODEL_ID ?? "anthropic.claude-sonnet-5-5",
+          },
+        }
+      : {}),
+  });
   let from = normalizePhone(initialFrom ?? "") ?? "15550100001";
   let last: SimMessage | undefined;
   let exit = false;
   const rl = createInterface({ input: stdin, output: stdout });
-  console.log(`Hablando como ${from}. Escribe texto o un comando:
-  /como <tel>  /ubicacion <lat,lng>  /foto  /audio  /boton <payload>  /dup  /cola  /salir`);
+  console.log(`Hablando como ${from}${bedrock ? " (Claude en Bedrock)" : " (sin Claude)"}. Escribe texto o un comando:
+  /como <tel>  /ubicacion <lat,lng>  /foto  /audio  /boton <payload>  /dup
+  /datos  /despachar  /tiempo <minutos>  /estado  /salir`);
   const prompt = () => stdout.write(`${from}> `);
+  const flush = () => {
+    for (const line of session.newOutbound()) console.log(`  ${line}`);
+  };
   prompt();
   for await (const raw of rl) {
     const line = raw.trim();
@@ -109,11 +127,20 @@ async function cmdRepl(initialFrom: string | undefined, dir: string): Promise<nu
     }
     if (!stdin.isTTY) console.log(line);
     await handleLine(line);
+    flush();
     if (exit) break;
     prompt();
   }
   rl.close();
   return 0;
+
+  async function deliver(message: SimMessage): Promise<void> {
+    const before = session.unattended.length;
+    const report = await session.pipeline.deliver([message]);
+    if (report.processed.length === 0) console.log("  (duplicado: el ingreso lo descartó)");
+    if (session.unattended.length > before)
+      console.log("  (sin Claude nadie conversa con el conductor: usa /datos y /despachar)");
+  }
 
   async function handleLine(line: string): Promise<void> {
     const [cmd, ...rest] = line.split(" ");
@@ -129,18 +156,30 @@ async function cmdRepl(initialFrom: string | undefined, dir: string): Promise<nu
         console.log(`  ahora eres ${from} (${(await directory.identifyContact(from)).role})`);
       } else console.log("  teléfono inválido");
       return;
-    } else if (cmd === "/cola") {
-      console.log(
-        `  encolados: ${pipeline.queue.messages.length} · persistidos: ${pipeline.stored.length} · crudos en S3: ${pipeline.rawStore.objects.size}`,
-      );
-      return;
     } else if (cmd === "/dup") {
-      if (!last) {
-        console.log("  aún no hay mensaje para reenviar");
-        return;
+      if (!last) console.log("  aún no hay mensaje para reenviar");
+      else {
+        console.log("  reenviando el último webhook (como un reintento de Meta)");
+        await deliver(last);
       }
-      console.log("  reenviando el último webhook (como un reintento de Meta)");
-      printReport(await pipeline.deliver([last]));
+      return;
+    } else if (cmd === "/datos") {
+      console.log(`  diagnóstico de demostración cargado en ${await session.fillDemoFacts(from)}`);
+      return;
+    } else if (cmd === "/despachar") {
+      console.log(`  ${JSON.stringify(await session.dispatch(from))}`);
+      return;
+    } else if (cmd === "/tiempo") {
+      const minutes = Number(arg);
+      if (!Number.isFinite(minutes) || minutes <= 0) console.log("  uso: /tiempo <minutos>");
+      else {
+        await session.advance(minutes);
+        console.log(`  ⏱ +${minutes} min`);
+      }
+      return;
+    } else if (cmd === "/estado") {
+      const lines = await session.status(from);
+      console.log(lines.length ? lines.map((l) => `  ${l}`).join("\n") : "  no hay casos abiertos");
       return;
     } else if (cmd === "/ubicacion") content = contentFromFlags({ ubicacion: arg });
     else if (cmd === "/foto") content = contentFromFlags({ foto: true });
@@ -154,8 +193,8 @@ async function cmdRepl(initialFrom: string | undefined, dir: string): Promise<nu
       console.log("  contenido inválido");
       return;
     }
-    last = simMessage(from, content);
-    printReport(await pipeline.deliver([last]));
+    last = simMessage(from, content, session.now());
+    await deliver(last);
   }
 }
 
@@ -173,6 +212,7 @@ async function main(argv: string[]): Promise<number> {
       boton: { type: "string" },
       url: { type: "string" },
       dir: { type: "string" },
+      bedrock: { type: "boolean" },
     },
   });
   const dir = values.dir ?? DEFAULT_FIXTURES;
@@ -193,7 +233,7 @@ async function main(argv: string[]): Promise<number> {
       return result.passed ? 0 : 1;
     }
     case "repl":
-      return cmdRepl(values.de, dir);
+      return cmdRepl(values.de, dir, values.bedrock === true);
     default:
       console.log(HELP);
       return command ? 2 : 0;

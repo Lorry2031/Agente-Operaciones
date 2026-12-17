@@ -14,7 +14,8 @@
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
     "sim": "tsx tools/simulator/src/cli.ts",
-    "synth": "pnpm --filter @lorry/infra synth"
+    "synth": "pnpm --filter @lorry/infra synth",
+    "evals": "vitest run tools/evals"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

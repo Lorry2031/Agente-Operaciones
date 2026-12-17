@@ -295,6 +295,31 @@ importers:
         specifier: ^4.1.0
         version: 4.1.0
 
+  tools/evals:
+    dependencies:
+      '@anthropic-ai/sdk':
+        specifier: ^1.22.0
+        version: 1.22.0(zod@4.6.7)
+      '@lorry/agent-worker':
+        specifier: workspace:*
+        version: link:../../services/agent-worker
+      '@lorry/channels':
+        specifier: workspace:*
+        version: link:../../packages/channels
+      '@lorry/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@lorry/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@lorry/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
+    devDependencies:
+      '@types/aws-lambda':
+        specifier: ^8.10.165
+        version: 8.10.165
+
   tools/simulator:
     dependencies:
       '@lorry/agent-worker':
@@ -306,6 +331,9 @@ importers:
       '@lorry/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@lorry/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@lorry/ingress':
         specifier: workspace:*
         version: link:../../services/ingress

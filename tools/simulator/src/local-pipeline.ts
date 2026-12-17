@@ -32,13 +32,26 @@ export class LocalPipeline {
   readonly stored: InboundMessage[] = [];
   private drained = 0;
 
-  constructor(private readonly directory: DirectoryProvider) {}
+  private readonly processed = new Set<string>();
+
+  /**
+   * @param handle lo que hace el worker con cada mensaje nuevo (enrutador + agente). Sin él, el
+   * pipeline solo valida, deduplica y persiste, como en la fase 0.
+   */
+  constructor(
+    private readonly directory: DirectoryProvider,
+    private readonly handle?: (message: InboundMessage) => Promise<void>,
+  ) {}
 
   private readonly store: MessageStore = {
     saveInbound: async (m) => {
       if (this.stored.some((s) => s.messageId === m.messageId)) return false;
       this.stored.push(m);
       return true;
+    },
+    isProcessed: async (m) => this.processed.has(m.messageId),
+    markProcessed: async (m) => {
+      this.processed.add(m.messageId);
     },
   };
 
@@ -66,7 +79,11 @@ export class LocalPipeline {
           attributes: { MessageGroupId: m.from },
         }) as unknown as SQSRecord,
     );
-    await processBatch(records, { store: this.store, logger: silentLogger });
+    await processBatch(records, {
+      store: this.store,
+      logger: silentLogger,
+      ...(this.handle ? { handle: this.handle } : {}),
+    });
 
     const processed = await Promise.all(
       pending.map(async (message) => ({
