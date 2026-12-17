@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { EvalHarness, MIN, PHONES, diagnose, lastUserText, textBlock, toolUse } from "../src/harness.js";
+import {
+  EvalHarness,
+  MIN,
+  PHONES,
+  PINCHAZO_INCIDENT,
+  diagnose,
+  lastToolResult,
+  lastUserText,
+  photoKey,
+  textBlock,
+  toolUse,
+} from "../src/harness.js";
 
 /*
  * Evals de la fase 1 (sección 9 de la especificación): diez conversaciones de punta a punta con
@@ -248,5 +259,75 @@ describe("Eval 10 · webhooks duplicados", () => {
     await h.deliver(m);
     expect(h.lastSent(UNKNOWN_DRIVER)).toMatchObject({ type: "text" });
     expect(h.stored.get("wamid.RETRY")).toEqual({ processed: true });
+  });
+});
+
+describe("Eval 11 · sin fotos no se despacha (decisión de Lorry, 2026-12-17)", () => {
+  /** Conversación hasta pedir despacho sin haber recibido ninguna foto. */
+  async function withoutPhotos(h: EvalHarness): Promise<Record<string, unknown>> {
+    h.claude(
+      [toolUse("identify_vehicle", { plate: "TCA101" })],
+      [toolUse("record_incident", PINCHAZO_INCIDENT)],
+      [toolUse("classify_service", { service_code: "PINCHAZO" })],
+      [toolUse("request_location", {}), toolUse("request_photos", {})],
+      [textBlock("Comparte tu ubicación y envíame una foto de la llanta y otra de la placa.")],
+    );
+    await h.driver("Se me pinchó la llanta delantera izquierda, placa TCA101");
+    let dispatch: Record<string, unknown> = {};
+    h.claude([toolUse("start_dispatch", {})], (req) => {
+      dispatch = lastToolResult(req);
+      return [textBlock("Sin las fotos no puedo enviarte el técnico. ¿Me las compartes, por favor?")];
+    });
+    await h.send(DRIVER, { type: "location", lat: 10.98, lng: -74.8 });
+    return dispatch;
+  }
+
+  it("recordatorio al minuto 5, cierre al 10 con reporte, y el coordinador despacha igual", async () => {
+    const h = new EvalHarness();
+    expect(await withoutPhotos(h)).toMatchObject({
+      outcome: "MISSING",
+      missing: ["TIRE_PHOTO", "PLATE_PHOTO"],
+    });
+    expect(h.templates(CT1)).toEqual([]);
+
+    await h.wait(5 * MIN);
+    expect((h.lastSent(DRIVER) as { text: string }).text).toContain("foto de la llanta");
+    await h.wait(5 * MIN);
+    expect(await h.case()).toMatchObject({ workflow: { status: "CANCELADO", closeReason: "NO_EVIDENCE" } });
+    expect(h.templates(COORD1)).toContain("lorry_cierre_sin_evidencia");
+    expect(h.templates(COORD1)).not.toContain("lorry_resumen_cierre");
+    expect(h.templates(CT1)).toEqual([]);
+
+    await h.button(COORD1, "RDP:1001");
+    const fresh = await h.case("C-1002");
+    expect(fresh.workflow).toMatchObject({ phase: "WORKSHOP_SEARCH", dispatchWithoutPhotos: true });
+    expect(fresh.facts.evidenceWaivedBy).toBe("Coordinadora Uno");
+    expect(h.templates(CT1)).toContain("lorry_disponibilidad_carro_taller");
+  });
+
+  it("si las fotos llegan antes del minuto 10 no se cierra y se despacha", async () => {
+    const h = new EvalHarness();
+    await withoutPhotos(h);
+    await h.wait(7 * MIN);
+    h.claude(
+      (req) => [
+        toolUse("assess_photo", { photo_key: photoKey(req), kind: "TIRE", conclusive: true, notes: "ok" }),
+      ],
+      [textBlock("Gracias, falta la placa.")],
+    );
+    await h.photo(DRIVER, "img-llanta");
+    h.claude(
+      (req) => [
+        toolUse("assess_photo", { photo_key: photoKey(req), kind: "PLATE", conclusive: true, notes: "ok" }),
+      ],
+      [toolUse("start_dispatch", {})],
+      [textBlock("Listo, ya busco el técnico.")],
+    );
+    await h.photo(DRIVER, "img-placa");
+    await h.wait(10 * MIN);
+    const rec = await h.case();
+    expect(rec.workflow.closeReason).toBeUndefined();
+    expect(rec.workflow.dispatchWithoutPhotos).toBe(false);
+    expect(h.templates(CT1)).toContain("lorry_disponibilidad_carro_taller");
   });
 });

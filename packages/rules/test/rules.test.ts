@@ -175,16 +175,17 @@ describe("datos completos antes de despachar (3.2)", () => {
     passengersOrCargoKnown: true,
     hasTirePhoto: true,
     hasPlatePhoto: true,
-    photosRequestedAt: null,
+    evidenceWaived: false,
     overrides: {},
   };
   const cfg = defaultConfig();
 
   it("listo cuando está todo", () => {
-    expect(dispatchReadiness(complete, cfg, 0)).toEqual({
+    expect(dispatchReadiness(complete, cfg)).toEqual({
       ready: true,
       missing: [],
       dispatchWithoutPhotos: false,
+      onlyPhotosMissing: false,
     });
   });
 
@@ -202,7 +203,7 @@ describe("datos completos antes de despachar (3.2)", () => {
       hasTirePhoto: false,
       hasPlatePhoto: false,
     };
-    expect(dispatchReadiness(empty, cfg, 0).missing).toEqual([
+    expect(dispatchReadiness(empty, cfg).missing).toEqual([
       "LOCATION",
       "PLATE",
       "INCIDENT_TYPE",
@@ -217,38 +218,41 @@ describe("datos completos antes de despachar (3.2)", () => {
   });
 
   it("placa sin contrato o no registrada solo cuenta si el coordinador autorizó", () => {
-    expect(dispatchReadiness({ ...complete, vehicle: "NO_CONTRACT" }, cfg, 0).missing).toEqual(["PLATE"]);
+    expect(dispatchReadiness({ ...complete, vehicle: "NO_CONTRACT" }, cfg).missing).toEqual(["PLATE"]);
     expect(
-      dispatchReadiness(
-        { ...complete, vehicle: "NO_CONTRACT", overrides: { NO_ACTIVE_CONTRACT: true } },
-        cfg,
-        0,
-      ).ready,
+      dispatchReadiness({ ...complete, vehicle: "NO_CONTRACT", overrides: { NO_ACTIVE_CONTRACT: true } }, cfg)
+        .ready,
     ).toBe(true);
     expect(
-      dispatchReadiness({ ...complete, vehicle: "NOT_FOUND", overrides: { PLATE_NOT_FOUND: true } }, cfg, 0)
+      dispatchReadiness({ ...complete, vehicle: "NOT_FOUND", overrides: { PLATE_NOT_FOUND: true } }, cfg)
         .ready,
     ).toBe(true);
   });
 
-  it("sin fotos: espera hasta maxWait desde que se pidieron y luego despacha marcándolo", () => {
-    const f = { ...complete, hasTirePhoto: false, hasPlatePhoto: false, photosRequestedAt: 1_000 };
-    expect(dispatchReadiness({ ...f, photosRequestedAt: null }, cfg, 10_000_000).ready).toBe(false);
-    expect(dispatchReadiness(f, cfg, 1_000 + 299_999)).toMatchObject({
+  it("sin fotos no se despacha, salvo que un coordinador lo autorice", () => {
+    const f = { ...complete, hasTirePhoto: false, hasPlatePhoto: true };
+    expect(dispatchReadiness(f, cfg)).toEqual({
       ready: false,
-      missing: ["TIRE_PHOTO", "PLATE_PHOTO"],
+      missing: ["TIRE_PHOTO"],
+      dispatchWithoutPhotos: false,
+      onlyPhotosMissing: true,
     });
-    expect(dispatchReadiness(f, cfg, 1_000 + 300_000)).toEqual({
+    // Si falta algo más, no es solo cuestión de fotos: no corre la espera de evidencia.
+    expect(dispatchReadiness({ ...f, hasLocation: false }, cfg).onlyPhotosMissing).toBe(false);
+    expect(dispatchReadiness({ ...f, evidenceWaived: true }, cfg)).toEqual({
       ready: true,
       missing: [],
       dispatchWithoutPhotos: true,
+      onlyPhotosMissing: false,
     });
+    // Con fotos, autorizar no marca nada.
+    expect(dispatchReadiness({ ...complete, evidenceWaived: true }, cfg).dispatchWithoutPhotos).toBe(false);
   });
 
   it("si las fotos no son obligatorias no bloquean", () => {
     const noPhotos = parseConfig({ photos: { requiredBeforeDispatch: false } });
     expect(
-      dispatchReadiness({ ...complete, hasTirePhoto: false, hasPlatePhoto: false }, noPhotos, 0).ready,
+      dispatchReadiness({ ...complete, hasTirePhoto: false, hasPlatePhoto: false }, noPhotos).ready,
     ).toBe(true);
   });
 });

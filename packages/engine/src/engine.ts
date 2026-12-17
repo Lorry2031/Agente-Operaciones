@@ -16,7 +16,12 @@ import {
   type WorkflowResult,
   type EscalationReason,
 } from "@lorry/rules";
-import { renderCloseSummary, renderEscalationInteractive, renderIntent } from "@lorry/templates";
+import {
+  renderCloseSummary,
+  renderEscalationInteractive,
+  renderIntent,
+  renderNoEvidenceReport,
+} from "@lorry/templates";
 import {
   VersionConflictError,
   emptyFacts,
@@ -62,6 +67,12 @@ export interface HandleResult {
   record: CaseRecord;
   rejected?: string;
 }
+
+export type RedispatchResult =
+  | { outcome: "REDISPATCHED"; caseId: string; evaluation: DispatchEvaluation }
+  | { outcome: "DRIVER_HAS_OPEN_CASE"; caseId: string }
+  | { outcome: "NOT_STAFF" }
+  | { outcome: "NOT_CLOSED_FOR_EVIDENCE" };
 
 export type DispatchEvaluation =
   | { outcome: "DISPATCHED" }
@@ -185,19 +196,15 @@ export class CaseEngine {
         passengersOrCargoKnown: f.passengersOrCargo !== undefined,
         hasTirePhoto: f.photos.some((p) => p.kind === "TIRE"),
         hasPlatePhoto: f.photos.some((p) => p.kind === "PLATE"),
-        photosRequestedAt: f.photosRequestedAt,
+        evidenceWaived: f.evidenceWaivedBy !== undefined,
         overrides,
       },
       cfg,
-      now,
     );
     if (!readiness.ready) {
-      const onlyPhotos = readiness.missing.every((m) => m === "TIRE_PHOTO" || m === "PLATE_PHOTO");
-      if (onlyPhotos && f.photosRequestedAt !== null) {
-        await this.handle(caseId, {
-          type: "CONVERSATION_PROGRESS",
-          checkAt: f.photosRequestedAt + cfg.photos.maxWaitSeconds * 1000,
-        });
+      // Sin fotos no se despacha: corre la espera (recordatorio y cierre sin evidencia).
+      if (readiness.onlyPhotosMissing) {
+        await this.handle(caseId, { type: "AWAITING_EVIDENCE", since: f.photosRequestedAt ?? now });
       }
       return { outcome: "MISSING", missing: readiness.missing };
     }
@@ -280,6 +287,42 @@ export class CaseEngine {
 
   async get(caseId: string): Promise<CaseRecord> {
     return this.mustGet(caseId);
+  }
+
+  /**
+   * «Despachar igual»: un coordinador autoriza el servicio de un caso cerrado sin evidencia. El caso
+   * cerrado no se reabre (los estados terminales son definitivos y su ciclo ya terminó): se abre uno
+   * nuevo con los mismos datos, marcado como autorizado sin fotos y enlazado al anterior.
+   */
+  async redispatchWithoutEvidence(caseId: string, staffPhone: string): Promise<RedispatchResult> {
+    const old = await this.mustGet(caseId);
+    const staff = old.workflow.staff.find((s) => s.phone === staffPhone);
+    if (!staff) return { outcome: "NOT_STAFF" };
+    if (old.workflow.closeReason !== "NO_EVIDENCE") return { outcome: "NOT_CLOSED_FOR_EVIDENCE" };
+    const { record, created } = await this.openCase(old.driverPhone);
+    if (!created) {
+      await this.sendText(old, staffPhone, `El conductor ya tiene abierta la orden #${record.orderNumber}.`);
+      return { outcome: "DRIVER_HAS_OPEN_CASE", caseId: record.caseId };
+    }
+    await this.updateFacts(record.caseId, (f) => {
+      Object.assign(f, structuredClone(old.facts));
+      f.evidenceWaivedBy = staff.name;
+      f.previousCaseId = old.caseId;
+    });
+    await this.handle(record.caseId, { type: "CONVERSATION_PROGRESS", status: "DIAGNOSTICANDO" });
+    const evaluation = await this.evaluateDispatch(record.caseId);
+    await this.sendText(
+      old,
+      staffPhone,
+      `Listo: se abrió la orden #${record.orderNumber} sin fotos, autorizada por ${staff.name}.`,
+    );
+    const fresh = await this.mustGet(record.caseId);
+    await this.sendText(
+      fresh,
+      fresh.driverPhone,
+      `Un coordinador de Lorry autorizó tu servicio (orden #${fresh.orderNumber}). Ya estamos buscando el técnico más cercano.`,
+    );
+    return { outcome: "REDISPATCHED", caseId: record.caseId, evaluation };
   }
 
   // -------------------------------------------------------------------------------------------
@@ -392,8 +435,16 @@ export class CaseEngine {
     const staff = rec.workflow.staff;
     const coordinators = staff.filter((s) => s.role === "COORDINATOR");
     const targets = coordinators.length > 0 ? coordinators : staff;
+    const noEvidence = rec.workflow.closeReason === "NO_EVIDENCE";
     for (const s of targets) {
-      await this.send(rec, s.phone, renderCloseSummary(summary, await this.windowOpen(s.phone, now)));
+      const windowOpen = await this.windowOpen(s.phone, now);
+      await this.send(
+        rec,
+        s.phone,
+        noEvidence
+          ? renderNoEvidenceReport(buildCaseView(rec), { windowOpen })
+          : renderCloseSummary(summary, windowOpen),
+      );
     }
     const w = rec.workflow;
     const phones = new Set([

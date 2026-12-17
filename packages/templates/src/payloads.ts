@@ -16,7 +16,9 @@ export type ButtonReply =
   | { kind: "DRIVER_CONFIRMATION"; order: string; rolling: boolean }
   | { kind: "DRIVER_RATING"; order: string; rating: number }
   | { kind: "VIEW"; order: string }
-  | { kind: "ACK"; order: string };
+  | { kind: "ACK"; order: string }
+  /** Coordinador: «Despachar igual» un caso cerrado sin evidencia. */
+  | { kind: "REDISPATCH"; order: string };
 
 export const payload = {
   workshopAvailability: (order: string, available: boolean) => `WS:${order}:${available ? "Y" : "N"}`,
@@ -30,6 +32,7 @@ export const payload = {
   rating: (order: string, rating: number) => `RAT:${order}:${rating}`,
   view: (order: string) => `VIEW:${order}`,
   ack: (order: string) => `ACK:${order}`,
+  redispatch: (order: string) => `RDP:${order}`,
 };
 
 const ORDER = "([A-Za-z0-9-]{1,32})";
@@ -60,6 +63,7 @@ const PATTERNS: Array<[RegExp, (m: RegExpMatchArray) => ButtonReply]> = [
   ],
   [new RegExp(`^VIEW:${ORDER}$`), (m) => ({ kind: "VIEW", order: m[1]! })],
   [new RegExp(`^ACK:${ORDER}$`), (m) => ({ kind: "ACK", order: m[1]! })],
+  [new RegExp(`^RDP:${ORDER}$`), (m) => ({ kind: "REDISPATCH", order: m[1]! })],
 ];
 
 export function parseButtonReply(id: string): ButtonReply | null {

@@ -30,6 +30,10 @@ export interface CaseFacts {
   tirePhotoConclusive: boolean | null;
   photos: CasePhoto[];
   photosRequestedAt: number | null;
+  /** Coordinador que autorizó despachar sin fotos («Despachar igual» tras un cierre sin evidencia). */
+  evidenceWaivedBy?: string;
+  /** Caso cerrado sin evidencia del que proviene este (trazabilidad). */
+  previousCaseId?: string;
   observations: string[];
   clientAttributableCause?: string;
   recurrence?: RecurrenceResult;

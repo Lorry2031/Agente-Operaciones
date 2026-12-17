@@ -11,6 +11,7 @@ import {
   renderCloseSummary,
   renderEscalationInteractive,
   renderIntent,
+  renderNoEvidenceReport,
   type CaseView,
   type CloseSummary,
 } from "../src/index.js";
@@ -93,6 +94,8 @@ const ALL_INTENTS: MessageIntent[] = [
   { kind: "DRIVER_CLOSED" },
   { kind: "DRIVER_HUMAN_HANDLING", staffName: "Ana" },
   { kind: "DRIVER_CANCELLED" },
+  { kind: "DRIVER_EVIDENCE_REMINDER", closeInMinutes: 5 },
+  { kind: "DRIVER_CLOSED_NO_EVIDENCE" },
 ];
 
 /** Reglas de WhatsApp que, si se rompen, hacen fallar el envío. */
@@ -343,6 +346,7 @@ describe("botones", () => {
     });
     expect(parseButtonReply(payload.view("1042"))).toEqual({ kind: "VIEW", order: "1042" });
     expect(parseButtonReply(payload.ack("1042"))).toEqual({ kind: "ACK", order: "1042" });
+    expect(parseButtonReply(payload.redispatch("1042"))).toEqual({ kind: "REDISPATCH", order: "1042" });
   });
 
   it("rechaza IDs desconocidos o malformados", () => {
@@ -413,5 +417,37 @@ describe("documentación de plantillas", () => {
   it("cada plantilla usada está documentada para registrarla en Meta", () => {
     const doc = readFileSync(new URL("../../../docs/whatsapp-templates.md", import.meta.url), "utf8");
     for (const name of Object.values(TEMPLATES)) expect(doc).toContain(`\`${name}\``);
+  });
+});
+
+describe("cierre sin evidencia", () => {
+  it("reporte al coordinador con «Despachar igual», dentro y fuera de la ventana", () => {
+    const open = renderNoEvidenceReport(view, { windowOpen: true });
+    assertValid(open);
+    expect(open).toMatchObject({
+      type: "buttons",
+      buttons: [
+        { id: "RDP:1042", title: "Despachar igual" },
+        { id: "ACK:1042", title: "Enterado" },
+      ],
+    });
+    expect((open as { body: string }).body).toContain("no envió las fotos");
+    const closed = renderNoEvidenceReport(view, { windowOpen: false });
+    assertValid(closed);
+    expect(closed).toMatchObject({
+      type: "template",
+      name: "lorry_cierre_sin_evidencia",
+      bodyParams: ["1042", "Pedro", "+15550100001", "TCA101", "Pinchazo llanta delantera", "Vía 40 km 5"],
+      quickReplyPayloads: ["RDP:1042", "ACK:1042"],
+    });
+  });
+
+  it("los mensajes al conductor explican que sin fotos no hay servicio", () => {
+    const [reminder] = renderIntent({ kind: "DRIVER_EVIDENCE_REMINDER", closeInMinutes: 5 }, view, {
+      windowOpen: true,
+    });
+    expect((reminder as { text: string }).text).toContain("5 min");
+    const [closed] = renderIntent({ kind: "DRIVER_CLOSED_NO_EVIDENCE" }, view, { windowOpen: true });
+    expect((closed as { text: string }).text).toContain("no recibimos las fotos");
   });
 });

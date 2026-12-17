@@ -651,6 +651,19 @@ function cancelCase(r: Run, why: string): void {
   finish(r);
 }
 
+/** Sin fotos no se despacha (decisión de Lorry): se cierra y los coordinadores reciben el reporte. */
+function closeWithoutEvidence(r: Run): void {
+  const s = r.s;
+  delete s.evidenceWait;
+  clearEscalation(r, "CANCELLED");
+  s.closeReason = "NO_EVIDENCE";
+  s.closedAt = r.now;
+  r.driver({ kind: "DRIVER_CLOSED_NO_EVIDENCE" });
+  r.status("CANCELADO");
+  r.log("CASE_CLOSED_NO_EVIDENCE");
+  finish(r);
+}
+
 function finish(r: Run): void {
   r.s.phase = "DONE";
   delete r.s.escalation;
@@ -722,14 +735,24 @@ function timers(s: WorkflowState, cfg: OperationalConfig): TimerItem[] {
 
   switch (s.phase) {
     case "PRE_DISPATCH": {
-      if (s.preDispatchCheckAt !== undefined) {
+      const ev = s.evidenceWait;
+      if (ev && !ev.reminded) {
         items.push({
-          key: "REEVALUATE",
-          at: s.preDispatchCheckAt,
+          key: "EVIDENCE_REMINDER",
+          at: ev.since + sec(cfg.photos.driverReminderSeconds),
           fire: (r) => {
-            delete r.s.preDispatchCheckAt;
-            r.actions.push({ type: "REEVALUATE" });
+            r.s.evidenceWait!.reminded = true;
+            const left = cfg.photos.closeWithoutEvidenceSeconds - cfg.photos.driverReminderSeconds;
+            r.driver({ kind: "DRIVER_EVIDENCE_REMINDER", closeInMinutes: Math.max(1, Math.ceil(left / 60)) });
+            r.log("EVIDENCE_REMINDER");
           },
+        });
+      }
+      if (ev) {
+        items.push({
+          key: "CLOSE_NO_EVIDENCE",
+          at: ev.since + sec(cfg.photos.closeWithoutEvidenceSeconds),
+          fire: closeWithoutEvidence,
         });
       }
       items.push({
@@ -968,7 +991,7 @@ function onStartDispatch(r: Run, e: Extract<WorkflowEvent, { type: "START_DISPAT
   s.workshops = e.workshops.map((w) => ({ ...w, status: "PENDING" }));
   s.allies = e.allies;
   s.lastDriverUpdateAt = r.now;
-  delete s.preDispatchCheckAt;
+  delete s.evidenceWait;
   r.log("DISPATCH_STARTED", { serviceCode: e.serviceCode, withoutPhotos: e.dispatchWithoutPhotos });
   if (s.workshops.length > 0 && s.workshopTariff) startWorkshopSearch(r);
   else startAllySearch(r, s.workshops.length === 0 ? "NO_ACTIVE_WORKSHOPS" : "SERVICE_NOT_BY_WORKSHOPS");
@@ -1149,13 +1172,24 @@ export function decide(state: WorkflowState, event: WorkflowEvent, ctx: Workflow
       case "CONVERSATION_PROGRESS":
         s.lastActivityAt = r.now;
         s.lastDriverUpdateAt = r.now;
-        if (event.checkAt !== undefined && s.phase === "PRE_DISPATCH") s.preDispatchCheckAt = event.checkAt;
         if (
           event.status &&
           s.phase === "PRE_DISPATCH" &&
           PRE_ORDER.indexOf(s.status) < PRE_ORDER.indexOf(event.status)
         ) {
           r.status(event.status);
+        }
+        break;
+      case "AWAITING_EVIDENCE":
+        if (s.phase === "PRE_DISPATCH" && !s.evidenceWait) {
+          s.evidenceWait = { since: event.since, reminded: false };
+          r.log("EVIDENCE_WAIT_STARTED");
+        }
+        break;
+      case "EVIDENCE_RECEIVED":
+        if (s.evidenceWait) {
+          delete s.evidenceWait;
+          r.log("EVIDENCE_RECEIVED");
         }
         break;
       case "OPEN_ESCALATION":

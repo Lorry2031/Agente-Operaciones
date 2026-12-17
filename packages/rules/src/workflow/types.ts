@@ -81,8 +81,13 @@ export interface WorkflowState {
   staff: StaffTarget[];
   /** Última actividad de la conversación (mensaje del conductor o respuesta del agente). */
   lastActivityAt: number;
-  /** Momento en que el motor debe reevaluar si ya se puede despachar (ej. vence la espera de fotos). */
-  preDispatchCheckAt?: number;
+  /**
+   * Espera de evidencia: solo faltan las fotos de llanta y placa. Sin ellas no se despacha; al vencer
+   * se recuerda al conductor y luego se cierra el caso (config.photos).
+   */
+  evidenceWait?: { since: number; reminded: boolean };
+  /** Por qué se cerró, cuando no es el cierre normal. */
+  closeReason?: "NO_EVIDENCE";
 
   serviceCode?: string;
   isTireChange: boolean;
@@ -167,7 +172,9 @@ export type MessageIntent =
   | { kind: "DRIVER_RATING_REQUEST" }
   | { kind: "DRIVER_CLOSED" }
   | { kind: "DRIVER_HUMAN_HANDLING"; staffName?: string }
-  | { kind: "DRIVER_CANCELLED" };
+  | { kind: "DRIVER_CANCELLED" }
+  | { kind: "DRIVER_EVIDENCE_REMINDER"; closeInMinutes: number }
+  | { kind: "DRIVER_CLOSED_NO_EVIDENCE" };
 
 export type WorkflowAction =
   | { type: "MESSAGE"; to: Recipient; intent: MessageIntent }
@@ -182,8 +189,12 @@ export type WorkflowAction =
 
 export type WorkflowEvent =
   | { type: "TIMER" }
-  /** Hubo conversación con el conductor. `checkAt` programa una reevaluación del despacho. */
-  | { type: "CONVERSATION_PROGRESS"; status?: "IDENTIFICANDO" | "DIAGNOSTICANDO"; checkAt?: number }
+  /** Hubo conversación con el conductor. */
+  | { type: "CONVERSATION_PROGRESS"; status?: "IDENTIFICANDO" | "DIAGNOSTICANDO" }
+  /** Solo faltan las fotos: arranca la espera de evidencia (idempotente). */
+  | { type: "AWAITING_EVIDENCE"; since: number }
+  /** Llegaron las fotos de llanta y placa: se detiene la espera. */
+  | { type: "EVIDENCE_RECEIVED" }
   | {
       type: "OPEN_ESCALATION";
       kind: EscalationKind;

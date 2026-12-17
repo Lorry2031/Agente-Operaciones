@@ -120,6 +120,18 @@ Evidencias: {{14}}
 Posible causa atribuible al cliente: {{15}} · Reincidencia: {{16}}
 ```
 
+## 9. `lorry_cierre_sin_evidencia`: caso cerrado porque el conductor no envió fotos
+
+Botones: **Despachar igual**, **Enterado**. «Despachar igual» abre una orden nueva con los mismos datos,
+autorizada sin fotos por quien lo toca.
+
+```
+Caso #{{1}} cerrado sin evidencia: el conductor {{2}} ({{3}}) no envió las fotos de llanta y placa.
+Vehículo: {{4}} · Novedad: {{5}}
+Ubicación: {{6}}
+¿Quieres despachar el servicio de todas formas?
+```
+
 ## Contingencia para conductores (fuera de la ventana de 24 horas)
 
 | Nombre                     | Uso                                                           | Texto                                                                                                                                           |

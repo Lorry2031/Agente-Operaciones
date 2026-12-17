@@ -47,6 +47,7 @@ export const TEMPLATES = {
   closeSummary: "lorry_resumen_cierre",
   update: "lorry_actualizacion_caso",
   confirmClose: "lorry_confirmar_cierre",
+  noEvidence: "lorry_cierre_sin_evidencia",
 } as const;
 
 const REASON_TEXT: Record<EscalationReason, string> = {
@@ -443,5 +444,44 @@ export function renderIntent(intent: MessageIntent, v: CaseView, o: RenderOption
       ];
     case "DRIVER_CANCELLED":
       return [info(v, o, `Tu caso #${n} quedó cancelado. Si necesitas algo más, escríbenos por aquí.`)];
+    case "DRIVER_EVIDENCE_REMINDER":
+      return [
+        info(
+          v,
+          o,
+          `Para enviarte el técnico necesitamos una foto de la llanta y otra de la placa. Si no las recibimos en ${intent.closeInMinutes} min, tendremos que cerrar la solicitud #${n}.`,
+        ),
+      ];
+    case "DRIVER_CLOSED_NO_EVIDENCE":
+      return [
+        info(
+          v,
+          o,
+          `Cerramos la solicitud #${n} porque no recibimos las fotos. Ya le avisamos a un coordinador de Lorry. Si aún necesitas ayuda, escríbenos y abrimos una nueva.`,
+        ),
+      ];
   }
+}
+
+/**
+ * Reporte a los coordinadores cuando un caso se cierra sin las fotos de llanta y placa. Reemplaza al
+ * resumen de cierre (no hubo servicio) y trae el botón «Despachar igual» por si el coordinador sabe
+ * algo que justifica atenderlo (por ejemplo, el conductor no tiene cámara).
+ */
+export function renderNoEvidenceReport(v: CaseView, o: RenderOptions): OutboundMessage {
+  const n = v.orderNumber;
+  if (o.windowOpen) {
+    return buttons(
+      `Caso #${n} cerrado sin evidencia: el conductor ${v.driverName} (${v.driverPhone}) no envió las fotos de llanta y placa.\nVehículo ${v.plate} · ${v.clientName}\nNovedad: ${v.incidentSummary}\nUbicación: ${v.locationText}`,
+      [
+        [payload.redispatch(n), "Despachar igual"],
+        [payload.ack(n), "Enterado"],
+      ],
+    );
+  }
+  return template(
+    TEMPLATES.noEvidence,
+    [n, v.driverName, v.driverPhone, v.plate, v.incidentSummary, v.locationText],
+    [payload.redispatch(n), payload.ack(n)],
+  );
 }

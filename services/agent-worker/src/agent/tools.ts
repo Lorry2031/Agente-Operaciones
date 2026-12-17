@@ -192,7 +192,7 @@ export async function runTool(name: string, input: Input, ctx: ToolContext): Pro
       const key = String(input.photo_key ?? "");
       const kind = input.kind as "TIRE" | "PLATE" | "OTHER";
       let found = false;
-      await engine.updateFacts(caseId, (f) => {
+      const rec = await engine.updateFacts(caseId, (f) => {
         const photo = f.photos.find((p) => p.key === key);
         if (!photo) return;
         found = true;
@@ -204,7 +204,11 @@ export async function runTool(name: string, input: Input, ctx: ToolContext): Pro
             `Foto ${kind === "TIRE" ? "llanta" : kind === "PLATE" ? "placa" : "adicional"}: ${notes}`,
           );
       });
-      return found ? { ok: true } : { ok: false, error: "FOTO_NO_ENCONTRADA" };
+      if (!found) return { ok: false, error: "FOTO_NO_ENCONTRADA" };
+      const kinds = new Set(rec.facts.photos.map((p) => p.kind));
+      // Con llanta y placa se detiene la espera de evidencia (y su cierre automático).
+      if (kinds.has("TIRE") && kinds.has("PLATE")) await engine.handle(caseId, { type: "EVIDENCE_RECEIVED" });
+      return { ok: true };
     }
     case "start_dispatch": {
       const result = await engine.evaluateDispatch(caseId);

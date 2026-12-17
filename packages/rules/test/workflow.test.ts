@@ -615,15 +615,53 @@ describe("antes del despacho (3.2, 3.3)", () => {
     expect(sim.state.escalation).toMatchObject({ reason: "OTHER", detail: "Conversación sin avance" });
   });
 
-  it("checkAt programa una reevaluación del despacho (espera de fotos vencida)", () => {
+  it("los estados de la conversación solo avanzan", () => {
     const sim = new Sim();
-    sim.at(1 * MIN, { type: "CONVERSATION_PROGRESS", status: "DIAGNOSTICANDO", checkAt: 6 * MIN });
+    sim.at(1 * MIN, { type: "CONVERSATION_PROGRESS", status: "DIAGNOSTICANDO" });
     expect(statuses(sim.last.actions)).toEqual(["IDENTIFICANDO", "DIAGNOSTICANDO"]);
-    expect(sim.last.wakeAt).toBe(6 * MIN);
-    expect(has(sim.runUntil(6 * MIN), "REEVALUATE")).toBe(true);
-    // Un estado que no corresponde se ignora.
-    sim.at(7 * MIN, { type: "CONVERSATION_PROGRESS", status: "IDENTIFICANDO" });
+    sim.at(2 * MIN, { type: "CONVERSATION_PROGRESS", status: "IDENTIFICANDO" });
     expect(sim.state.status).toBe("DIAGNOSTICANDO");
+  });
+
+  it("sin fotos: recordatorio al minuto 5 y cierre sin evidencia al minuto 10", () => {
+    const sim = new Sim();
+    sim.at(1 * MIN, { type: "AWAITING_EVIDENCE", since: 1 * MIN });
+    // Idempotente: repetir no reinicia el reloj.
+    sim.at(3 * MIN, { type: "AWAITING_EVIDENCE", since: 3 * MIN });
+    expect(sim.state.evidenceWait).toEqual({ since: 1 * MIN, reminded: false });
+    expect(sim.last.wakeAt).toBe(6 * MIN);
+
+    const reminder = sim.runUntil(6 * MIN);
+    expect(msgs(reminder, "DRIVER_EVIDENCE_REMINDER")).toEqual([
+      { to: "DRIVER", intent: { kind: "DRIVER_EVIDENCE_REMINDER", closeInMinutes: 5 } },
+    ]);
+    expect(sim.last.wakeAt).toBe(11 * MIN);
+
+    const close = sim.runUntil(11 * MIN);
+    expect(msgs(close, "DRIVER_CLOSED_NO_EVIDENCE")).toHaveLength(1);
+    expect(statuses(close)).toEqual(["CANCELADO"]);
+    expect(has(close, "CLOSE_SUMMARY")).toBe(true);
+    expect(sim.state).toMatchObject({ phase: "DONE", closeReason: "NO_EVIDENCE" });
+    expect(sim.state.evidenceWait).toBeUndefined();
+  });
+
+  it("si llegan las fotos se detiene la espera; si se despacha también", () => {
+    const sim = new Sim();
+    sim.at(1 * MIN, { type: "AWAITING_EVIDENCE", since: 1 * MIN });
+    sim.at(4 * MIN, { type: "EVIDENCE_RECEIVED" });
+    expect(sim.state.evidenceWait).toBeUndefined();
+    expect(msgs(sim.runUntil(15 * MIN), "DRIVER_EVIDENCE_REMINDER")).toEqual([]);
+    expect(sim.state.phase).toBe("PRE_DISPATCH");
+    // Sin espera abierta, EVIDENCE_RECEIVED no hace nada.
+    expect(sim.at(16 * MIN, { type: "EVIDENCE_RECEIVED" })).toEqual([]);
+
+    const other = new Sim();
+    other.at(1 * MIN, { type: "AWAITING_EVIDENCE", since: 1 * MIN });
+    other.start({}, 2 * MIN);
+    expect(other.state.evidenceWait).toBeUndefined();
+    // Ya despachado: una nueva espera se ignora.
+    other.at(3 * MIN, { type: "AWAITING_EVIDENCE", since: 3 * MIN });
+    expect(other.state.evidenceWait).toBeUndefined();
   });
 
   it("despacho sin fotos queda marcado", () => {

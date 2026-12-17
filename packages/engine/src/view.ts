@@ -39,7 +39,9 @@ export function buildCloseSummary(record: CaseRecord): CloseSummary {
   if (count("FINAL")) evidence.push("foto final");
 
   const notes: string[] = [];
-  if (w.dispatchWithoutPhotos) notes.push("despachado sin fotos (espera agotada)");
+  if (w.dispatchWithoutPhotos)
+    notes.push(`despachado sin fotos (autorizó ${f.evidenceWaivedBy ?? "un coordinador"})`);
+  if (f.previousCaseId) notes.push(`reabre el caso ${f.previousCaseId}, cerrado sin evidencia`);
   if (w.finalPhotoMissing) notes.push("sin foto final del recurso");
   if (w.reassignments > 0) notes.push(`reasignado ${w.reassignments} vez/veces`);
   if (a?.approvedBy) notes.push(`aprobó ${a.approvedBy}`);

@@ -105,6 +105,10 @@ export class InboundRouter {
         return { handled: true, caseId: id, note: "ON_THE_WAY" };
       case "ACK":
         return { handled: true, caseId: id, note: "ACK" };
+      case "REDISPATCH": {
+        const r = await e.redispatchWithoutEvidence(id, phone);
+        return { handled: true, caseId: "caseId" in r ? r.caseId : id, note: r.outcome };
+      }
     }
   }
 

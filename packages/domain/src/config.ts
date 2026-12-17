@@ -93,10 +93,15 @@ export const OperationalConfigSchema = z.object({
 
   photos: z
     .object({
-      /** Fotos de llanta y placa antes de despachar (sección 3.2). */
+      /**
+       * Fotos de llanta y placa antes de despachar (sección 3.2). Decisión de Lorry (2026-12-17): sin
+       * evidencia no se envía servicio; solo un coordinador puede autorizarlo («Despachar igual»).
+       */
       requiredBeforeDispatch: z.boolean().default(true),
-      /** Si el conductor no puede enviarlas, se despacha tras este tiempo y se marca (pregunta 8). */
-      maxWaitSeconds: z.number().int().nonnegative().default(300),
+      /** Desde que se piden las fotos: recordatorio al conductor. */
+      driverReminderSeconds: z.number().int().positive().default(300),
+      /** Desde que se piden las fotos: se cierra el caso sin evidencia y se reporta a los coordinadores. */
+      closeWithoutEvidenceSeconds: z.number().int().positive().default(600),
     })
     .prefault({}),
 

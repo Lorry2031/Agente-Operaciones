@@ -89,8 +89,8 @@ export interface ReadinessFacts {
   passengersOrCargoKnown: boolean;
   hasTirePhoto: boolean;
   hasPlatePhoto: boolean;
-  /** Epoch ms de la primera vez que se pidió una foto; null si no se ha pedido. */
-  photosRequestedAt: number | null;
+  /** Un coordinador autorizó despachar sin fotos (botón «Despachar igual»). */
+  evidenceWaived: boolean;
   overrides: Partial<Record<EscalationReason, true>>;
 }
 
@@ -110,15 +110,13 @@ export interface Readiness {
   ready: boolean;
   /** En el orden en que conviene pedirlos: seguridad y ubicación primero (sección 6). */
   missing: MissingItem[];
-  /** Se despacha sin fotos porque se agotó la espera: queda marcado en el resumen. */
+  /** Se despacha sin fotos por autorización de un coordinador: queda marcado en el resumen. */
   dispatchWithoutPhotos: boolean;
+  /** Solo faltan fotos: corre la espera de evidencia (recordatorio y cierre). */
+  onlyPhotosMissing: boolean;
 }
 
-export function dispatchReadiness(
-  f: ReadinessFacts,
-  config: Pick<OperationalConfig, "photos">,
-  now: number,
-): Readiness {
+export function dispatchReadiness(f: ReadinessFacts, config: Pick<OperationalConfig, "photos">): Readiness {
   const missing: MissingItem[] = [];
   const vehicleOk =
     f.vehicle === "FOUND_ACTIVE" ||
@@ -133,15 +131,17 @@ export function dispatchReadiness(
   if (!f.passengersOrCargoKnown) missing.push("PASSENGERS_OR_CARGO");
   if (f.service !== "IN_CATALOG") missing.push("SERVICE");
 
-  let dispatchWithoutPhotos = false;
+  const otherMissing = missing.length;
   const photosMissing: MissingItem[] = [];
   if (!f.hasTirePhoto) photosMissing.push("TIRE_PHOTO");
   if (!f.hasPlatePhoto) photosMissing.push("PLATE_PHOTO");
-  if (config.photos.requiredBeforeDispatch && photosMissing.length > 0) {
-    const waited =
-      f.photosRequestedAt !== null && now - f.photosRequestedAt >= config.photos.maxWaitSeconds * 1000;
-    if (waited) dispatchWithoutPhotos = true;
-    else missing.push(...photosMissing);
-  }
-  return { ready: missing.length === 0, missing, dispatchWithoutPhotos };
+  const photosRequired = config.photos.requiredBeforeDispatch && photosMissing.length > 0;
+  const dispatchWithoutPhotos = photosRequired && f.evidenceWaived;
+  if (photosRequired && !f.evidenceWaived) missing.push(...photosMissing);
+  return {
+    ready: missing.length === 0,
+    missing,
+    dispatchWithoutPhotos,
+    onlyPhotosMissing: otherMissing === 0 && missing.length > 0,
+  };
 }

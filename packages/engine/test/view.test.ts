@@ -48,6 +48,8 @@ describe("vista del caso y resumen", () => {
     r.facts.observations = ["llanta reencauchada"];
     r.facts.clientAttributableCause = "sobrepeso";
     r.facts.recurrence = { recurrence: true, sameTire: true, relatedCaseIds: ["C-900"] };
+    r.facts.evidenceWaivedBy = "Ana";
+    r.facts.previousCaseId = "C-899";
     r.workflow = {
       ...r.workflow,
       status: "CANCELADO",
@@ -84,7 +86,8 @@ describe("vista del caso y resumen", () => {
       recurrence: "Sí, misma llanta (C-900)",
     });
     expect(s.notes).toEqual([
-      "despachado sin fotos (espera agotada)",
+      "despachado sin fotos (autorizó Ana)",
+      "reabre el caso C-899, cerrado sin evidencia",
       "sin foto final del recurso",
       "reasignado 1 vez/veces",
       "aprobó Ana",

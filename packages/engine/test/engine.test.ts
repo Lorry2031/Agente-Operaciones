@@ -214,7 +214,7 @@ describe("CaseEngine + InboundRouter", () => {
     });
   });
 
-  it("triage: accidente escala urgente; datos faltantes se informan; reevaluación al vencer espera de fotos", async () => {
+  it("triage: accidente escala urgente; datos faltantes se informan; sin fotos no se despacha", async () => {
     const sys = createLocalSystem({ directory: directory() });
     const rec = await newCase(sys);
     expect(await sys.engine.evaluateDispatch(rec.caseId)).toMatchObject({
@@ -231,11 +231,8 @@ describe("CaseEngine + InboundRouter", () => {
       outcome: "MISSING",
       missing: ["TIRE_PHOTO", "PLATE_PHOTO"],
     });
-    // Pasan 5 minutos sin fotos: el TIMER pide reevaluar y se despacha marcado.
-    await sys.runUntil(sys.clock.now() + 5 * MIN);
-    const after = (await sys.repo.get(rec.caseId))!;
-    expect(after.workflow).toMatchObject({ phase: "WORKSHOP_SEARCH", dispatchWithoutPhotos: true });
-    expect(await sys.engine.evaluateDispatch(rec.caseId)).toEqual({ outcome: "ALREADY_DISPATCHED" });
+    expect((await sys.repo.get(rec.caseId))!.workflow.evidenceWait).toMatchObject({ reminded: false });
+    expect(sentTo(sys, CT1)).toEqual([]);
 
     const other = createLocalSystem({ directory: directory() });
     const r2 = await newCase(other);
@@ -261,6 +258,60 @@ describe("CaseEngine + InboundRouter", () => {
       });
       expect(await s.engine.evaluateDispatch(r.caseId)).toMatchObject({ outcome: "ESCALATED", kind: t[1] });
     }
+  });
+
+  it("cierre sin evidencia: recordatorio, cierre, reporte y «Despachar igual» abre una orden nueva", async () => {
+    const sys = createLocalSystem({ directory: directory(), config: { copilotMode: false } });
+    const rec = await newCase(sys);
+    const t0 = sys.clock.now();
+    await sys.engine.updateFacts(rec.caseId, (f) => {
+      readyFacts(f);
+      f.photos = [];
+      f.tirePhotoConclusive = null;
+      f.photosRequestedAt = t0;
+    });
+    expect(await sys.engine.evaluateDispatch(rec.caseId)).toMatchObject({ outcome: "MISSING" });
+
+    await sys.runUntil(t0 + 5 * MIN);
+    const reminder = sentTo(sys, DRIVER).at(-1) as { text: string };
+    expect(reminder.text).toContain("foto de la llanta");
+    await sys.runUntil(t0 + 10 * MIN);
+    const closed = (await sys.repo.get(rec.caseId))!;
+    expect(closed.workflow).toMatchObject({ phase: "DONE", status: "CANCELADO", closeReason: "NO_EVIDENCE" });
+    expect((sentTo(sys, DRIVER).at(-1) as { text: string }).text).toContain("no recibimos las fotos");
+    expect(sentTo(sys, COORD1).at(-1)).toMatchObject({
+      type: "template",
+      name: "lorry_cierre_sin_evidencia",
+      quickReplyPayloads: ["RDP:1001", "ACK:1001"],
+    });
+    expect(sentTo(sys, CT1)).toEqual([]);
+
+    // Solo el personal del caso puede despachar igual.
+    const r = (from: string) =>
+      sys.router.route(inbound(from, { type: "interactive", replyId: "RDP:1001" }, sys.clock.now()));
+    expect(await r(CT1)).toMatchObject({ note: "NOT_STAFF" });
+    await sys.activity.recordInbound(COORD1, sys.clock.now());
+    expect(await r(COORD1)).toEqual({ handled: true, caseId: "C-1002", note: "REDISPATCHED" });
+    const fresh = (await sys.repo.get("C-1002"))!;
+    expect(fresh.facts).toMatchObject({
+      evidenceWaivedBy: "Coordinadora Uno",
+      previousCaseId: "C-1001",
+      plate: "TCA101",
+    });
+    expect(fresh.workflow).toMatchObject({ phase: "WORKSHOP_SEARCH", dispatchWithoutPhotos: true });
+    // CT1 escribió hace un momento (su intento con el botón): ventana abierta, va con botones.
+    expect(sentTo(sys, CT1).at(-1)).toMatchObject({
+      type: "buttons",
+      buttons: [{ id: "WS:1002:Y" }, { id: "WS:1002:N" }],
+    });
+    expect((sentTo(sys, COORD1).at(-1) as { text: string }).text).toContain("orden #1002");
+    expect((sentTo(sys, DRIVER).at(-1) as { text: string }).text).toContain("autorizó tu servicio");
+    // Un segundo toque no abre otra orden: el conductor ya tiene una abierta.
+    expect(await r(COORD1)).toMatchObject({ caseId: "C-1002", note: "DRIVER_HAS_OPEN_CASE" });
+    // Sobre un caso que no se cerró por evidencia, el botón no hace nada.
+    expect(
+      await sys.router.route(inbound(COORD1, { type: "interactive", replyId: "RDP:1002" }, sys.clock.now())),
+    ).toMatchObject({ note: "NOT_CLOSED_FOR_EVIDENCE" });
   });
 
   it("botones de recursos: VIEW reenvía lo pendiente, OTW agradece, ACK y órdenes desconocidas", async () => {
