@@ -15,8 +15,9 @@ export interface ConversationTurn {
 }
 
 export interface ConversationStore {
-  recent(phone: string, limit: number): Promise<ConversationTurn[]>;
-  append(phone: string, turn: ConversationTurn): Promise<void>;
+  /** Turnos del caso (no del teléfono: un caso nuevo no hereda la conversación anterior). */
+  recent(caseId: string, limit: number): Promise<ConversationTurn[]>;
+  append(caseId: string, turn: ConversationTurn): Promise<void>;
 }
 
 /** Audio → texto (Amazon Transcribe en AWS). */
@@ -69,7 +70,7 @@ export class ConversationAgent {
       ...(record.workflow.status === "NUEVO" ? { status: "IDENTIFICANDO" as const } : {}),
     });
 
-    const history = await this.d.store.recent(phone, this.d.historyTurns ?? 20);
+    const history = await this.d.store.recent(caseId, this.d.historyTurns ?? 20);
     const current = await this.d.engine.get(caseId);
     const messages: Anthropic.MessageParam[] = history.map((t) => ({ role: t.role, content: t.text }));
     const userContent: Anthropic.ContentBlockParam[] = [
@@ -82,7 +83,7 @@ export class ConversationAgent {
       });
     }
     messages.push({ role: "user", content: userContent });
-    await this.d.store.append(phone, { role: "user", text, at: msg.timestamp });
+    await this.d.store.append(caseId, { role: "user", text, at: msg.timestamp });
 
     const toolsUsed: string[] = [];
     let reply: string | null;
@@ -102,7 +103,7 @@ export class ConversationAgent {
     if (reply) {
       const rec = await this.d.engine.get(caseId);
       await this.d.engine.sendMessage(rec, phone, { type: "text", text: reply });
-      await this.d.store.append(phone, { role: "assistant", text: reply, at: this.d.now() });
+      await this.d.store.append(caseId, { role: "assistant", text: reply, at: this.d.now() });
     }
     this.d.logger.info("turno del agente", {
       caseId,
@@ -236,13 +237,13 @@ export class ConversationAgent {
 
 export class InMemoryConversationStore implements ConversationStore {
   private readonly turns = new Map<string, ConversationTurn[]>();
-  async recent(phone: string, limit: number): Promise<ConversationTurn[]> {
-    return (this.turns.get(phone) ?? []).slice(-limit);
+  async recent(caseId: string, limit: number): Promise<ConversationTurn[]> {
+    return (this.turns.get(caseId) ?? []).slice(-limit);
   }
-  async append(phone: string, turn: ConversationTurn): Promise<void> {
-    const list = this.turns.get(phone) ?? [];
+  async append(caseId: string, turn: ConversationTurn): Promise<void> {
+    const list = this.turns.get(caseId) ?? [];
     list.push(turn);
-    this.turns.set(phone, list);
+    this.turns.set(caseId, list);
   }
 }
 

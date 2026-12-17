@@ -55,6 +55,8 @@ export interface CaseRecord {
   wakeAt: number | null;
   /** Task token de Step Functions mientras el ciclo del caso espera (ADR-0003). */
   waitToken?: string;
+  /** Hasta cuándo espera ese token; si el motor necesita despertar antes, lo libera. */
+  waitUntil?: number;
   statusHistory: Array<{ status: CaseStatus; at: number }>;
 }
 

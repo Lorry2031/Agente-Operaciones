@@ -87,7 +87,7 @@ describe("ConversationAgent", () => {
       type: "text",
       text: "Hola Carlos, ¿me compartes tu ubicación?",
     });
-    expect((await store.recent(DRIVER, 10)).map((t) => t.role)).toEqual(["user", "assistant"]);
+    expect((await store.recent("C-1001", 10)).map((t) => t.role)).toEqual(["user", "assistant"]);
 
     const req = llm.requests[0]!;
     expect(req).toMatchObject({ model: "anthropic.claude-sonnet-5-5", output_config: { effort: "low" } });
