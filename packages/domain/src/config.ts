@@ -15,12 +15,14 @@ export const OperationalConfigSchema = z.object({
     .object({
       /** Tope de autonomía en COP (sección 3.3). */
       amountCop: z.number().int().positive().default(200_000),
-      /** PENDIENTE (sección 10): si la tarifa comparada incluye IVA. */
-      tariffIncludesVat: z.boolean().default(true),
-      /** PENDIENTE (sección 10): si la tarifa comparada incluye desplazamiento. */
-      tariffIncludesTravel: z.boolean().default(true),
-      /** Tasa de IVA para normalizar tarifas que vengan sin IVA. */
+      /** PENDIENTE (sección 10): si el tope se expresa con IVA incluido. */
+      capIncludesVat: z.boolean().default(true),
+      /** PENDIENTE (sección 10): si el tope incluye el desplazamiento. */
+      capIncludesTravel: z.boolean().default(true),
+      /** Tasa de IVA para normalizar tarifas que vengan sin IVA (o quitarlo si el tope es sin IVA). */
       vatRate: z.number().min(0).max(1).default(0.19),
+      /** Desplazamiento estimado que se suma a tarifas que no lo incluyen cuando el tope sí lo incluye. */
+      defaultTravelCop: z.number().int().nonnegative().default(0),
     })
     .prefault({}),
 
@@ -32,8 +34,10 @@ export const OperationalConfigSchema = z.object({
       allyFallbackAfterSeconds: z.number().int().positive().default(600),
       /** Ventana para recoger más confirmaciones tras la primera y elegir la más cercana. PENDIENTE (pregunta 6). */
       multiConfirmWindowSeconds: z.number().int().nonnegative().default(90),
-      /** Llamadas de insistencia por carro taller (fase 3; en el MVP la voz es un stub). */
+      /** Llamadas de insistencia por carro taller (solo si voice.enabled). */
       maxCallAttempts: z.number().int().nonnegative().default(3),
+      /** Separación entre rondas de llamadas a carros talleres. */
+      callIntervalSeconds: z.number().int().positive().default(60),
     })
     .prefault({}),
 
@@ -52,8 +56,18 @@ export const OperationalConfigSchema = z.object({
     .object({
       /** Retraso tolerado sobre la hora estimada antes de consultar al recurso (sección 3.6). */
       lateArrivalGraceSeconds: z.number().int().positive().default(900),
+      /** Tiempo de llegada supuesto cuando no se pudo calcular (ej. el carro taller no compartió ubicación). */
+      unknownEtaSeconds: z.number().int().positive().default(2700),
+      /** Si el retraso continúa este tiempo después de consultar al recurso, se escala. */
+      lateArrivalEscalateAfterSeconds: z.number().int().positive().default(900),
+      /** Recordatorio al recurso si está en sitio y no ha enviado la foto final. */
+      finalPhotoReminderSeconds: z.number().int().positive().default(1800),
       /** Espera de la confirmación final del conductor antes de recordar. */
       closeConfirmationReminderSeconds: z.number().int().positive().default(1800),
+      /** Recordatorios al conductor antes de escalar para cierre manual (pregunta 9). */
+      maxCloseReminders: z.number().int().nonnegative().default(2),
+      /** Espera de la calificación antes de enviar el resumen de cierre sin ella. */
+      ratingWaitSeconds: z.number().int().positive().default(900),
     })
     .prefault({}),
 
@@ -61,8 +75,35 @@ export const OperationalConfigSchema = z.object({
     .object({
       /** Espera de respuesta de un coordinador antes de llamarlo / pasar al siguiente (sección 3.7). */
       coordinatorResponseSeconds: z.number().int().positive().default(300),
+      /** Espera después de la llamada antes de pasar al siguiente (solo si voice.enabled). */
+      afterCallWaitSeconds: z.number().int().positive().default(120),
+      /** Cuando un coordinador toma el caso, cada cuánto se le pregunta si ya se resolvió. */
+      humanOwnedCheckSeconds: z.number().int().positive().default(1800),
       /** Intervalo máximo sin enviar nada al conductor mientras el caso espera. */
       driverUpdateIntervalSeconds: z.number().int().positive().default(300),
+    })
+    .prefault({}),
+
+  voice: z
+    .object({
+      /** Fase 3. Mientras sea false, las llamadas no se hacen y no se esperan sus tiempos. */
+      enabled: z.boolean().default(false),
+    })
+    .prefault({}),
+
+  photos: z
+    .object({
+      /** Fotos de llanta y placa antes de despachar (sección 3.2). */
+      requiredBeforeDispatch: z.boolean().default(true),
+      /** Si el conductor no puede enviarlas, se despacha tras este tiempo y se marca (pregunta 8). */
+      maxWaitSeconds: z.number().int().nonnegative().default(300),
+    })
+    .prefault({}),
+
+  recurrence: z
+    .object({
+      /** Ventana para marcar reincidencia (misma placa con otra novedad reciente). */
+      windowDays: z.number().int().positive().default(30),
     })
     .prefault({}),
 

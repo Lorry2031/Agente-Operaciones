@@ -52,8 +52,9 @@ const ESCALATABLE: CaseStatus[] = [
 const BASE_TRANSITIONS: Record<CaseStatus, CaseStatus[]> = {
   NUEVO: ["IDENTIFICANDO"],
   IDENTIFICANDO: ["DIAGNOSTICANDO"],
-  // Desde diagnóstico se pide aprobación (copiloto, cambio de llanta, > tope) o se busca recurso directo.
-  DIAGNOSTICANDO: ["APROBACION_PENDIENTE", "BUSCANDO_CARRO_TALLER"],
+  // Desde diagnóstico se pide aprobación o se busca recurso; directo a aliado si ningún carro taller
+  // presta el servicio o no hay carros talleres activos.
+  DIAGNOSTICANDO: ["APROBACION_PENDIENTE", "BUSCANDO_CARRO_TALLER", "BUSCANDO_ALIADO"],
   // Aprobado: busca recurso o, si la aprobación fue sobre un recurso ya elegido, asigna.
   APROBACION_PENDIENTE: ["BUSCANDO_CARRO_TALLER", "BUSCANDO_ALIADO", "ASIGNADO"],
   // Un carro taller confirma → ASIGNADO (o aprobación en copiloto); minuto 10 sin confirmación → aliado.

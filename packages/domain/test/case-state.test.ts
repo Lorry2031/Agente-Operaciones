@@ -31,6 +31,8 @@ describe("máquina de estados del caso", () => {
 
   it("permite despacho sin aprobación (fase 2) desde diagnóstico", () => {
     expect(canTransition("DIAGNOSTICANDO", "BUSCANDO_CARRO_TALLER")).toBe(true);
+    // Sin carros talleres que presten el servicio se va directo a aliados.
+    expect(canTransition("DIAGNOSTICANDO", "BUSCANDO_ALIADO")).toBe(true);
   });
 
   it("rechaza saltos inválidos", () => {
