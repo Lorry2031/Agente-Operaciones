@@ -152,7 +152,9 @@ describe("MessagingStack", () => {
       PolicyDocument: {
         Statement: Match.arrayWith([
           Match.objectLike({ Action: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"] }),
-          Match.objectLike({ Action: ["transcribe:StartTranscriptionJob", "transcribe:GetTranscriptionJob"] }),
+          Match.objectLike({
+            Action: ["transcribe:StartTranscriptionJob", "transcribe:GetTranscriptionJob"],
+          }),
         ]),
       },
     });
@@ -192,7 +194,9 @@ describe("WorkflowStack", () => {
   });
 
   it("eventos del caso → Firehose → data lake comprimido por fecha", () => {
-    t.workflow.hasResourceProperties("AWS::Events::Rule", { EventPattern: { source: ["lorry.operaciones"] } });
+    t.workflow.hasResourceProperties("AWS::Events::Rule", {
+      EventPattern: { source: ["lorry.operaciones"] },
+    });
     t.workflow.hasResourceProperties("AWS::KinesisFirehose::DeliveryStream", {
       ExtendedS3DestinationConfiguration: Match.objectLike({
         CompressionFormat: "GZIP",

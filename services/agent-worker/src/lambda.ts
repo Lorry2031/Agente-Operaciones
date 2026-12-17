@@ -27,7 +27,11 @@ function build() {
     logger,
     model,
   });
-  const store = new DynamoMessageStore(sys.db, env.MESSAGES_TABLE, Number(env.MESSAGE_RETENTION_DAYS ?? "365"));
+  const store = new DynamoMessageStore(
+    sys.db,
+    env.MESSAGES_TABLE,
+    Number(env.MESSAGE_RETENTION_DAYS ?? "365"),
+  );
   /**
    * Primero el enrutador determinista (botones y mensajes de talleres, aliados y coordinadores);
    * solo lo que no maneja —la conversación con el conductor— pasa a Claude.

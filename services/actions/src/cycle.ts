@@ -29,7 +29,8 @@ export async function decideStep(
   now: () => number,
 ): Promise<DecideOutput> {
   const current = await deps.repo.get(input.caseId);
-  if (!current || current.workflow.phase === "DONE") return { caseId: input.caseId, done: true, waitSeconds: 0 };
+  if (!current || current.workflow.phase === "DONE")
+    return { caseId: input.caseId, done: true, waitSeconds: 0 };
   const { record } = await deps.engine.handle(input.caseId, { type: "TIMER" });
   const done = record.workflow.phase === "DONE" || record.wakeAt === null;
   return { caseId: input.caseId, done, waitSeconds: done ? 0 : waitSecondsFor(record.wakeAt, now()) };
@@ -67,7 +68,9 @@ export async function registerWaitStep(
   const waitUntil = now + input.waitSeconds * 1000;
   // Un segundo de holgura por el redondeo de waitSeconds.
   if (record.wakeAt <= now || record.wakeAt < waitUntil - 1000) return release("RELEASED_DUE");
-  return (await deps.repo.registerWait(record, input.token, waitUntil)) ? "REGISTERED" : release("RELEASED_CHANGED");
+  return (await deps.repo.registerWait(record, input.token, waitUntil))
+    ? "REGISTERED"
+    : release("RELEASED_CHANGED");
 }
 
 export interface StuckReport {
@@ -86,7 +89,9 @@ export function stuckReport(
   const open = records.filter((r) => r.workflow.phase !== "DONE");
   return {
     open: open.length,
-    overdue: open.filter((r) => r.wakeAt !== null && now - r.wakeAt > thresholds.overdueMs).map((r) => r.caseId),
+    overdue: open
+      .filter((r) => r.wakeAt !== null && now - r.wakeAt > thresholds.overdueMs)
+      .map((r) => r.caseId),
     stale: open.filter((r) => now - r.updatedAt > thresholds.staleMs).map((r) => r.caseId),
   };
 }

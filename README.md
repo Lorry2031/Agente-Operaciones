@@ -10,23 +10,27 @@ negocio, los tiempos y las aprobaciones los decide código determinístico y pro
 
 - **Fase 0 (base): lista.** Ingreso de webhooks con firma verificada, auditoría, deduplicación, SQS FIFO,
   DynamoDB, importador CSV, simulador e infraestructura CDK.
-- Fase 1 (MVP copiloto): siguiente.
+- **Fase 1 (MVP copiloto): lista para staging.** Motor de reglas (3.3-3.7), plantillas (3.8),
+  conversación con Claude y herramientas, ciclo por caso en Step Functions, data lake de eventos,
+  alarma de casos atascados y 10 evals. Arranca en modo copiloto y con envío `dry-run`.
 
 ## Estructura
 
 ```
-infra/                 AWS CDK: stacks Data, Messaging, Observability (us-east-1)
+infra/                 AWS CDK: stacks Data, Workflow, Messaging, Observability (us-east-1)
 packages/domain        Estados del caso, configuración, esquemas (zod)
 packages/channels      MessagingChannel (WhatsApp Cloud API), guardián de destinatarios, VoiceChannel (stub)
 packages/providers     DirectoryProvider (CSV → DynamoDB; luego MCP), EtaProvider
-packages/rules         Motor de reglas puro (fase 1)
+packages/rules         Motor de reglas puro: triage, aprobaciones, ranking, reductor del caso
+packages/templates     Mensajes y plantillas de WhatsApp, payloads de botones, resumen de cierre
+packages/engine        Motor de casos (puertos), enrutador determinista, sistema local
+packages/aws           Adaptadores AWS: DynamoDB, Step Functions, EventBridge, S3, Transcribe
 services/ingress       Webhook: firma, S3, deduplicación, SQS FIFO
-services/agent-worker  Consumidor de la cola (fase 1: conversación con Claude + tools)
+services/agent-worker  Consumidor de la cola: enrutador + conversación con Claude y herramientas
 services/importer      Carga del directorio desde CSV en S3
-services/actions       Lambdas invocadas por Step Functions (fase 1)
-workflows/             Definición de Step Functions (fase 1)
-tools/simulator        CLI para simular conductor, carro taller, aliado y coordinador
-evals/                 Escenarios de conversación (fase 1)
+services/actions       Lambdas del ciclo del caso (decidir, esperar, monitor de atascados)
+tools/simulator        CLI para simular conductor, carro taller, aliado y coordinador (motor real)
+tools/evals            10 escenarios de punta a punta con Claude guionado
 docs/                  ADRs, plantillas de WhatsApp, formato CSV, runbook, pendientes
 ```
 
@@ -37,7 +41,9 @@ pnpm install
 pnpm test            # todas las pruebas
 pnpm typecheck
 pnpm lint
+pnpm evals           # los 10 escenarios de la fase 1
 pnpm sim             # ayuda del simulador
+pnpm sim repl        # conversación con el motor real y tiempo virtual
 pnpm synth           # sintetiza CloudFormation (empaqueta las Lambdas)
 ```
 

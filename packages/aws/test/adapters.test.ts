@@ -7,8 +7,18 @@ import {
   SFNClient,
   StartExecutionCommand,
 } from "@aws-sdk/client-sfn";
-import { GetTranscriptionJobCommand, StartTranscriptionJobCommand, TranscribeClient } from "@aws-sdk/client-transcribe";
-import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import {
+  GetTranscriptionJobCommand,
+  StartTranscriptionJobCommand,
+  TranscribeClient,
+} from "@aws-sdk/client-transcribe";
+import {
+  DynamoDBDocumentClient,
+  GetCommand,
+  PutCommand,
+  QueryCommand,
+  UpdateCommand,
+} from "@aws-sdk/lib-dynamodb";
 import { parseConfig } from "@lorry/domain";
 import { RecordingLogger, VersionConflictError, emptyFacts, type CaseRecord } from "@lorry/engine";
 import { initialWorkflowState } from "@lorry/rules";
@@ -77,7 +87,13 @@ describe("DynamoCaseRepository", () => {
     await repo.create(record());
     const input = ddb.commandCalls(PutCommand)[0]!.args[0].input;
     expect(input.ConditionExpression).toBe("attribute_not_exists(pk)");
-    expect(input.Item).toMatchObject({ pk: "CASE#C-1001", status: "NUEVO", open: true, driverPhone: "15550100001", createdAt: T0 });
+    expect(input.Item).toMatchObject({
+      pk: "CASE#C-1001",
+      status: "NUEVO",
+      open: true,
+      driverPhone: "15550100001",
+      createdAt: T0,
+    });
   });
 
   it("guardar exige la versión anterior y traduce el conflicto", async () => {
@@ -93,7 +109,9 @@ describe("DynamoCaseRepository", () => {
   });
 
   it("lee el caso sin los atributos de índice y valida el número de orden", async () => {
-    ddb.on(GetCommand).resolves({ Item: { pk: "CASE#C-1001", entityType: "CASE", status: "NUEVO", open: true, ...record() } });
+    ddb.on(GetCommand).resolves({
+      Item: { pk: "CASE#C-1001", entityType: "CASE", status: "NUEVO", open: true, ...record() },
+    });
     expect(await repo.getByOrder("1001")).toEqual(record());
     expect(await repo.getByOrder("1001; DROP")).toBe(null);
     ddb.on(GetCommand).resolves({});
@@ -101,7 +119,12 @@ describe("DynamoCaseRepository", () => {
   });
 
   it("caso abierto por conductor: índice y relectura fuerte", async () => {
-    ddb.on(QueryCommand).resolves({ Items: [{ caseId: "C-1002", open: false }, { caseId: "C-1001", open: true }] });
+    ddb.on(QueryCommand).resolves({
+      Items: [
+        { caseId: "C-1002", open: false },
+        { caseId: "C-1001", open: true },
+      ],
+    });
     ddb.on(GetCommand).resolves({ Item: { pk: "CASE#C-1001", ...record() } });
     expect((await repo.getOpenByDriver("15550100001"))!.caseId).toBe("C-1001");
     expect(ddb.commandCalls(GetCommand)[0]!.args[0].input.ConsistentRead).toBe(true);
@@ -110,16 +133,29 @@ describe("DynamoCaseRepository", () => {
   });
 
   it("lista abiertos paginando por estado y descarta los ya cerrados", async () => {
-    ddb.on(QueryCommand).callsFake((input: { ExpressionAttributeValues: Record<string, string>; ExclusiveStartKey?: unknown }) => {
-      const s = input.ExpressionAttributeValues[":s"];
-      if (s === "NUEVO" && !input.ExclusiveStartKey) return { Items: [{ pk: "CASE#C-1" }], LastEvaluatedKey: { pk: "CASE#C-1" } };
-      if (s === "NUEVO") return { Items: [{ pk: "CASE#C-2" }, { pk: "PART#x" }] };
-      return {};
-    });
-    ddb.on(GetCommand, { Key: { pk: "CASE#C-1" } }).resolves({ Item: { pk: "CASE#C-1", ...record({ caseId: "C-1" }) } });
     ddb
-      .on(GetCommand, { Key: { pk: "CASE#C-2" } })
-      .resolves({ Item: { pk: "CASE#C-2", ...record({ caseId: "C-2", workflow: { ...initialWorkflowState({ caseId: "C-1001", now: T0, staff: [] }), phase: "DONE" } }) } });
+      .on(QueryCommand)
+      .callsFake(
+        (input: { ExpressionAttributeValues: Record<string, string>; ExclusiveStartKey?: unknown }) => {
+          const s = input.ExpressionAttributeValues[":s"];
+          if (s === "NUEVO" && !input.ExclusiveStartKey)
+            return { Items: [{ pk: "CASE#C-1" }], LastEvaluatedKey: { pk: "CASE#C-1" } };
+          if (s === "NUEVO") return { Items: [{ pk: "CASE#C-2" }, { pk: "PART#x" }] };
+          return {};
+        },
+      );
+    ddb
+      .on(GetCommand, { Key: { pk: "CASE#C-1" } })
+      .resolves({ Item: { pk: "CASE#C-1", ...record({ caseId: "C-1" }) } });
+    ddb.on(GetCommand, { Key: { pk: "CASE#C-2" } }).resolves({
+      Item: {
+        pk: "CASE#C-2",
+        ...record({
+          caseId: "C-2",
+          workflow: { ...initialWorkflowState({ caseId: "C-1001", now: T0, staff: [] }), phase: "DONE" },
+        }),
+      },
+    });
     expect((await repo.listOpen()).map((r) => r.caseId)).toEqual(["C-1"]);
   });
 
@@ -143,7 +179,10 @@ describe("actividad, participantes y configuración", () => {
     ddb.on(UpdateCommand).rejectsOnce(conditionalFailure()).rejectsOnce(new Error("x"));
     await act.recordInbound("1555", T0);
     await expect(act.recordInbound("1555", T0)).rejects.toThrow("x");
-    ddb.on(GetCommand).resolvesOnce({ Item: { lastInboundAt: T0 } }).resolvesOnce({});
+    ddb
+      .on(GetCommand)
+      .resolvesOnce({ Item: { lastInboundAt: T0 } })
+      .resolvesOnce({});
     expect(await act.lastInboundAt("1555")).toBe(T0);
     expect(await act.lastInboundAt("1555")).toBe(null);
   });
@@ -152,7 +191,10 @@ describe("actividad, participantes y configuración", () => {
     const idx = new DynamoParticipantIndex(doc, "Cases");
     ddb.on(PutCommand).resolves({});
     await idx.set("1555", "C-1");
-    ddb.on(GetCommand).resolvesOnce({ Item: { caseId: "C-1" } }).resolvesOnce({});
+    ddb
+      .on(GetCommand)
+      .resolvesOnce({ Item: { caseId: "C-1" } })
+      .resolvesOnce({});
     expect(await idx.get("1555")).toBe("C-1");
     expect(await idx.get("1555")).toBe(null);
     ddb.on(UpdateCommand).rejectsOnce(conditionalFailure()).rejectsOnce(new Error("y"));
@@ -164,7 +206,10 @@ describe("actividad, participantes y configuración", () => {
     let now = T0;
     const logger = new RecordingLogger();
     const cfg = new DynamoConfigSource(doc, "Config", logger, 60_000, () => now);
-    ddb.on(GetCommand).resolvesOnce({}).resolvesOnce({ Item: { value: { approvalCap: { amountCop: "mucho" } } } });
+    ddb
+      .on(GetCommand)
+      .resolvesOnce({})
+      .resolvesOnce({ Item: { value: { approvalCap: { amountCop: "mucho" } } } });
     expect(await cfg.get()).toEqual(parseConfig({}));
     expect(await cfg.get()).toEqual(parseConfig({}));
     expect(ddb.commandCalls(GetCommand)).toHaveLength(1);
@@ -179,20 +224,32 @@ describe("StepFunctionsWakeScheduler", () => {
   const sched = new StepFunctionsWakeScheduler(new SFNClient({}), "arn:sm", logger);
 
   it("arranca una ejecución por caso, idempotente", async () => {
-    sfn.on(StartExecutionCommand).resolvesOnce({}).rejectsOnce(new ExecutionAlreadyExists({ message: "x", $metadata: {} }));
+    sfn
+      .on(StartExecutionCommand)
+      .resolvesOnce({})
+      .rejectsOnce(new ExecutionAlreadyExists({ message: "x", $metadata: {} }));
     await sched.schedule(record(), null);
     await sched.schedule(record(), null);
-    expect(sfn.commandCalls(StartExecutionCommand)[0]!.args[0].input).toMatchObject({ name: "C-1001", stateMachineArn: "arn:sm" });
+    expect(sfn.commandCalls(StartExecutionCommand)[0]!.args[0].input).toMatchObject({
+      name: "C-1001",
+      stateMachineArn: "arn:sm",
+    });
     sfn.on(StartExecutionCommand).rejects(new Error("denied"));
     await expect(sched.schedule(record(), null)).rejects.toThrow("denied");
   });
 
   it("libera la espera solo si hay que despertar antes o el caso terminó", async () => {
     sfn.on(SendTaskSuccessCommand).resolves({});
-    await sched.schedule(record({ version: 5, waitToken: "t", waitUntil: T0 + 120_000, wakeAt: T0 + 300_000 }), T0);
+    await sched.schedule(
+      record({ version: 5, waitToken: "t", waitUntil: T0 + 120_000, wakeAt: T0 + 300_000 }),
+      T0,
+    );
     await sched.schedule(record({ version: 5, wakeAt: null }), T0);
     expect(sfn.commandCalls(SendTaskSuccessCommand)).toHaveLength(0);
-    await sched.schedule(record({ version: 5, waitToken: "t", waitUntil: T0 + 120_000, wakeAt: T0 + 30_000 }), T0);
+    await sched.schedule(
+      record({ version: 5, waitToken: "t", waitUntil: T0 + 120_000, wakeAt: T0 + 30_000 }),
+      T0,
+    );
     await sched.schedule(record({ version: 5, waitToken: "t", waitUntil: T0 + 120_000, wakeAt: null }), T0);
     expect(sfn.commandCalls(SendTaskSuccessCommand)).toHaveLength(2);
   });
@@ -238,11 +295,18 @@ describe("medios y transcripción", () => {
       at: T0,
     });
     expect(key).toMatch(/^media\/C-1\/photo-\d+-\w+\.jpg$/);
-    expect(s3.commandCalls(PutObjectCommand)[0]!.args[0].input).toMatchObject({ Bucket: "bkt", ServerSideEncryption: "AES256" });
+    expect(s3.commandCalls(PutObjectCommand)[0]!.args[0].input).toMatchObject({
+      Bucket: "bkt",
+      ServerSideEncryption: "AES256",
+    });
   });
 
   const transcriber = (timeoutMs = 10_000) =>
-    new TranscribeTranscriber(new TranscribeClient({}), new S3Client({}), "bkt", { timeoutMs, pollMs: 1, sleep: async () => {} });
+    new TranscribeTranscriber(new TranscribeClient({}), new S3Client({}), "bkt", {
+      timeoutMs,
+      pollMs: 1,
+      sleep: async () => {},
+    });
   const audio = { data: new Uint8Array([1]), mimeType: "audio/ogg" };
 
   it("transcribe una nota de voz", async () => {
@@ -252,10 +316,16 @@ describe("medios y transcripción", () => {
       .resolvesOnce({ TranscriptionJob: { TranscriptionJobStatus: "IN_PROGRESS" } })
       .resolves({ TranscriptionJob: { TranscriptionJobStatus: "COMPLETED" } });
     s3.on(GetObjectCommand).resolves({
-      Body: { transformToString: async () => JSON.stringify({ results: { transcripts: [{ transcript: " se pinchó la llanta " }] } }) },
+      Body: {
+        transformToString: async () =>
+          JSON.stringify({ results: { transcripts: [{ transcript: " se pinchó la llanta " }] } }),
+      },
     } as never);
     expect(await transcriber().transcribe(audio)).toBe("se pinchó la llanta");
-    expect(tr.commandCalls(StartTranscriptionJobCommand)[0]!.args[0].input).toMatchObject({ LanguageCode: "es-US", MediaFormat: "ogg" });
+    expect(tr.commandCalls(StartTranscriptionJobCommand)[0]!.args[0].input).toMatchObject({
+      LanguageCode: "es-US",
+      MediaFormat: "ogg",
+    });
   });
 
   it("devuelve null si falla o no termina a tiempo", async () => {
@@ -263,7 +333,9 @@ describe("medios y transcripción", () => {
     tr.on(StartTranscriptionJobCommand).resolves({});
     tr.on(GetTranscriptionJobCommand).resolves({ TranscriptionJob: { TranscriptionJobStatus: "FAILED" } });
     expect(await transcriber().transcribe(audio)).toBe(null);
-    tr.on(GetTranscriptionJobCommand).resolves({ TranscriptionJob: { TranscriptionJobStatus: "IN_PROGRESS" } });
+    tr.on(GetTranscriptionJobCommand).resolves({
+      TranscriptionJob: { TranscriptionJobStatus: "IN_PROGRESS" },
+    });
     expect(await transcriber(0).transcribe(audio)).toBe(null);
   });
 });

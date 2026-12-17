@@ -60,7 +60,11 @@ describe("decideStep con el sistema local", () => {
     const open = rec();
     const noWake = rec({ wakeAt: null });
     const deps2 = { repo: { get: async () => open }, engine: { handle: async () => ({ record: noWake }) } };
-    expect(await decideStep(deps2 as never, { caseId: "C-1" }, () => T0)).toEqual({ caseId: "C-1", done: true, waitSeconds: 0 });
+    expect(await decideStep(deps2 as never, { caseId: "C-1" }, () => T0)).toEqual({
+      caseId: "C-1",
+      done: true,
+      waitSeconds: 0,
+    });
   });
 });
 
@@ -84,7 +88,11 @@ describe("registerWaitStep", () => {
 
   it("guarda el token cuando el despertar coincide con la espera", async () => {
     const r = await run(rec({ wakeAt: T0 + 120_000 }), 120);
-    expect(r).toEqual({ outcome: "REGISTERED", released: [], saved: [{ token: "tok", waitUntil: T0 + 120_000 }] });
+    expect(r).toEqual({
+      outcome: "REGISTERED",
+      released: [],
+      saved: [{ token: "tok", waitUntil: T0 + 120_000 }],
+    });
   });
 
   it("libera de inmediato si el caso terminó, no existe o ya no espera", async () => {

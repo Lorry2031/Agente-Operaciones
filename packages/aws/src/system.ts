@@ -127,17 +127,28 @@ export function createAwsSystem(env: AwsEnv, logger: Logger) {
   const activity = new DynamoContactActivity(db, env.DEDUP_TABLE);
   const participants = new DynamoParticipantIndex(db, env.CASES_TABLE);
   const config = new DynamoConfigSource(db, env.CONFIG_TABLE, logger);
-  const directory = new DynamoDirectory(db, { directoryTable: env.DIRECTORY_TABLE, catalogTable: env.CATALOG_TABLE });
+  const directory = new DynamoDirectory(db, {
+    directoryTable: env.DIRECTORY_TABLE,
+    catalogTable: env.CATALOG_TABLE,
+  });
   // ETA: línea recta mientras se aprueba la API de rutas (ADR-0008, pendiente).
   const eta = new HaversineEtaProvider();
   const media = new S3MediaStore(s3, env.MEDIA_BUCKET);
   const metrics = new EventBridgeMetrics(new EventBridgeClient({}), env.EVENT_BUS);
   const scheduler = new StepFunctionsWakeScheduler(new SFNClient({}), env.STATE_MACHINE_ARN, logger);
-  const whatsapp = new LazyWhatsAppChannel(new SecretsManagerClient({}), env.WHATSAPP_SECRET_ID, env.GRAPH_API_VERSION ?? "v23.0");
+  const whatsapp = new LazyWhatsAppChannel(
+    new SecretsManagerClient({}),
+    env.WHATSAPP_SECRET_ID,
+    env.GRAPH_API_VERSION ?? "v23.0",
+  );
   const channel = new GuardedMessagingChannel(whatsapp, {
     mode: parseOutboundMode(env.OUTBOUND_MODE),
-    allowlist: (env.OUTBOUND_ALLOWLIST ?? "").split(",").map((p) => p.trim()).filter(Boolean),
-    onBlocked: (to, message, reason) => logger.info("envío no realizado", { to: redactPhone(to), type: message.type, reason }),
+    allowlist: (env.OUTBOUND_ALLOWLIST ?? "")
+      .split(",")
+      .map((p) => p.trim())
+      .filter(Boolean),
+    onBlocked: (to, message, reason) =>
+      logger.info("envío no realizado", { to: redactPhone(to), type: message.type, reason }),
   });
   const now = () => Date.now();
   const engine = new CaseEngine({
@@ -154,8 +165,22 @@ export function createAwsSystem(env: AwsEnv, logger: Logger) {
     now,
     logger,
   });
-  const router = new InboundRouter({ engine, repo, participants, activity, channel, media, eta, now, logger });
-  const conversations = new DynamoConversationStore(db, env.MESSAGES_TABLE, Number(env.MESSAGE_RETENTION_DAYS ?? "365"));
+  const router = new InboundRouter({
+    engine,
+    repo,
+    participants,
+    activity,
+    channel,
+    media,
+    eta,
+    now,
+    logger,
+  });
+  const conversations = new DynamoConversationStore(
+    db,
+    env.MESSAGES_TABLE,
+    Number(env.MESSAGE_RETENTION_DAYS ?? "365"),
+  );
   const transcriber = new TranscribeTranscriber(new TranscribeClient({}), s3, env.MEDIA_BUCKET);
   return { db, repo, engine, router, directory, channel, media, conversations, transcriber, config, now };
 }

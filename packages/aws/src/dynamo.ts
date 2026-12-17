@@ -56,12 +56,18 @@ export class DynamoCaseRepository implements CaseRepository {
 
   async create(record: CaseRecord): Promise<void> {
     await this.db.send(
-      new PutCommand({ TableName: this.table, Item: this.item(record), ConditionExpression: "attribute_not_exists(pk)" }),
+      new PutCommand({
+        TableName: this.table,
+        Item: this.item(record),
+        ConditionExpression: "attribute_not_exists(pk)",
+      }),
     );
   }
 
   async get(caseId: string): Promise<CaseRecord | null> {
-    const out = await this.db.send(new GetCommand({ TableName: this.table, Key: { pk: `CASE#${caseId}` }, ConsistentRead: true }));
+    const out = await this.db.send(
+      new GetCommand({ TableName: this.table, Key: { pk: `CASE#${caseId}` }, ConsistentRead: true }),
+    );
     return out.Item ? toRecord(out.Item) : null;
   }
 
@@ -117,7 +123,8 @@ export class DynamoCaseRepository implements CaseRepository {
             ...(start ? { ExclusiveStartKey: start } : {}),
           }),
         );
-        for (const i of out.Items ?? []) if (String(i.pk).startsWith("CASE#")) ids.push(String(i.pk).slice(5));
+        for (const i of out.Items ?? [])
+          if (String(i.pk).startsWith("CASE#")) ids.push(String(i.pk).slice(5));
         start = out.LastEvaluatedKey;
       } while (start);
     }
@@ -138,7 +145,12 @@ export class DynamoCaseRepository implements CaseRepository {
           UpdateExpression: "SET waitToken = :t, waitUntil = :u, #v = :next",
           ConditionExpression: "#v = :prev",
           ExpressionAttributeNames: { "#v": "version" },
-          ExpressionAttributeValues: { ":t": token, ":u": waitUntil, ":prev": record.version, ":next": record.version + 1 },
+          ExpressionAttributeValues: {
+            ":t": token,
+            ":u": waitUntil,
+            ":prev": record.version,
+            ":next": record.version + 1,
+          },
         }),
       );
       return true;
