@@ -111,9 +111,11 @@ Debe pasar lo siguiente:
 
 ## 5. Plantillas
 
-En **WhatsApp Manager → Message templates**, crear las 10 plantillas de `docs/whatsapp-templates.md`
-(secciones 1 a 9, incluida la 4b). Usar exactamente esos nombres, la categoría **Utility**, el idioma
-**Spanish** (código `es`, el que usa el código) y los mismos botones.
+En **WhatsApp Manager → Message templates**, crear las 12 plantillas de la fase 1 de
+`docs/whatsapp-templates.md`: las secciones 1 a 9 (incluida la 4b), más `lorry_actualizacion_caso` y
+`lorry_confirmar_cierre` de la tabla de contingencia (`lorry_continuar_whatsapp` es de la fase 3 y
+puede esperar). Usar exactamente esos nombres, la categoría **Utility**, el idioma **Spanish** (código
+`es`, el que usa el código) y los mismos botones.
 La aprobación tarda desde minutos hasta un día. Sin plantillas aprobadas solo funcionan los mensajes
 dentro de la ventana de 24 h.
 
