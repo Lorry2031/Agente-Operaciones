@@ -51,7 +51,7 @@ Al terminar, envía foto de la llanta instalada y de la placa.
 
 ## 4. `lorry_aprobacion_coordinador`: solicitud de aprobación
 
-Botones: **Aprobar recomendada** · **Ver opciones** · **No aprobar**
+Botones: **Aprobar recomendada** · **Ver opciones** · **Lo gestiono yo**
 
 ```
 Aprobación requerida · Caso #{{1}}
@@ -63,6 +63,23 @@ Toca Ver opciones para comparar costo y tiempo de llegada de cada alternativa.
 ```
 
 "Ver opciones" abre la ventana de 24 horas; el agente envía entonces una lista interactiva con las opciones.
+"Lo gestiono yo" deja el caso en manos del coordinador (el agente deja de despachar y le pregunta cada
+30 minutos si ya se resolvió). No hay "No aprobar": rechazar sin alternativa dejaría al conductor sin
+atención; para descartar la recomendada se elige otra opción o se toma el caso.
+
+## 4b. `lorry_decision_coordinador`: decisión que no es aprobación de costo
+
+Usos: placa sin contrato o no registrada, fuera de catálogo, foto no concluyente, aliados agotados,
+retraso del recurso, cierre sin confirmación del conductor.
+
+Botones: **Ver opciones** · **Lo gestiono yo**
+
+```
+Caso #{{1}} necesita tu decisión.
+Cliente: {{2}} · Placa: {{3}}
+Motivo: {{4}}
+Toca Ver opciones para elegir cómo seguir o Lo gestiono yo para tomar el caso.
+```
 
 ## 5. `lorry_escalamiento_urgente`: accidente o riesgo para personas
 

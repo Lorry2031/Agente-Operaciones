@@ -141,7 +141,6 @@ export type MessageIntent =
   | { kind: "WORKSHOP_ORDER"; tariffCop: number }
   | { kind: "ALLY_ORDER"; tariffCop: number }
   | { kind: "ORDER_EXPIRED" }
-  | { kind: "RESOURCE_ARRIVAL_INSTRUCTIONS" }
   | { kind: "RESOURCE_STATUS_QUERY" }
   | { kind: "RESOURCE_FINAL_PHOTO_REMINDER" }
   | { kind: "RESOURCE_DRIVER_NOT_ROLLING" }
