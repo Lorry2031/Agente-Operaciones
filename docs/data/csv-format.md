@@ -24,7 +24,9 @@ Notas:
 - `llantas`: pares `POSICION:MEDIDA` separados por `|`, ej. `E1-IZQ:295/80R22.5|E2-DER-EXT:295/80R22.5`.
   La convención de posiciones (eje, lado, interna/externa) está **pendiente de validar** con operaciones.
 - `catalogo` con `recurso_id = *` y `tipo_recurso = carro_taller` aplica a todos los carros talleres.
-  La tarifa de los carros talleres (costo interno) está **pendiente** (pregunta 5 del plan).
+  Los servicios con carros talleres propios no llevan costo para el caso: se cargan con `$ 0` (decisión de
+  Lorry, 2026-12-17; el costo se estipula internamente). Por eso nunca requieren aprobación por tope, pero
+  sí por cambio de llanta o en modo copiloto.
 - `prioridad` define el orden de cobertura de coordinadores (1 = primero).
 
 ## Reporte de importación

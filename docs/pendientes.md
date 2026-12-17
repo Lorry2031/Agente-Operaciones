@@ -15,21 +15,21 @@
 | Aliados                                | Uno a la vez por cercanía, 10 min cada uno; 2 sin respuesta → coordinador                                                                        | 2026-12-17 |
 | Fotos antes del despacho               | Sin fotos de llanta y placa no hay servicio: recordatorio al min 5, cierre y reporte al 10; el coordinador puede «Despachar igual» (orden nueva) | 2026-12-17 |
 | Tope de aprobación                     | $200.000 comparados con IVA y desplazamiento incluidos                                                                                           | 2026-12-17 |
+| Momento de la aprobación (copiloto)    | Con candidato concreto (recurso, tarifa, ETA) antes de la orden formal; el coordinador puede elegir otra opción                                  | 2026-12-17 |
+| Conductor que no confirma el cierre    | 2 recordatorios cada 30 min y luego escala al coordinador para cierre manual                                                                     | 2026-12-17 |
+| Minutos 5-10 sin voz                   | Min 5: recordatorio a talleres y aviso al director; min 10 fijo a aliados; el taller que confirma tarde se agradece y libera                     | 2026-12-17 |
+| Tarifa de carros taller propios        | Sin costo en el caso ($0): el costo se estipula internamente                                                                                     | 2026-12-17 |
 
 ## Abiertos: la fase 1 usa un valor por defecto configurable
 
 Ninguno bloquea staging. Cada uno tiene un valor por defecto en la tabla Config o en el código, y se
 cambia cuando Lorry decida.
 
-| #   | Tema                                                                                   | Valor por defecto en la fase 1                                                                            |
-| --- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| 1   | Estándares de Infinity Tech (lenguaje, CI/CD, cuentas AWS)                             | TypeScript, pnpm, GitHub Actions                                                                          |
-| 2   | Formato real de las exportaciones de Control Center y aliados                          | Formato de `docs/data/csv-format.md`; se ajusta el importador con un archivo anonimizado                  |
-| 3   | Tarifa interna de los carros talleres                                                  | $0 en el catálogo (nunca supera el tope)                                                                  |
-| 5   | Minutos 5-10 sin voz; carro taller que confirma tarde                                  | Minuto 5: recordatorio + aviso al director; minuto 10 fijo; al que confirma tarde se le agradece y libera |
-| 7   | Momento de la aprobación                                                               | Con candidato concreto, antes de la orden formal; el coordinador puede elegir otra opción                 |
-| 9   | Conductor que nunca confirma                                                           | 2 recordatorios cada 30 min y luego escala para cierre manual                                             |
-| 10  | Llantería de inventario, turnos de coordinadores, grupos actuales, horarios de aliados | Sin implementar en la fase 1 (se definen con operaciones)                                                 |
-| 11  | Retención de fotos y conversaciones                                                    | Ver runbook, sección Ley 1581; pendiente de validación legal                                              |
-| 12  | ETA real por carretera                                                                 | Línea recta × factor (ADR-0008) hasta aprobar la API de rutas                                             |
-| 13  | Acciones IAM de Bedrock Mantle e ids de modelo                                         | Verificar en la cuenta tras el primer despliegue (runbook)                                                |
+| #   | Tema                                                                                   | Valor por defecto en la fase 1                                                           |
+| --- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 1   | Estándares de Infinity Tech (lenguaje, CI/CD, cuentas AWS)                             | TypeScript, pnpm, GitHub Actions                                                         |
+| 2   | Formato real de las exportaciones de Control Center y aliados                          | Formato de `docs/data/csv-format.md`; se ajusta el importador con un archivo anonimizado |
+| 10  | Llantería de inventario, turnos de coordinadores, grupos actuales, horarios de aliados | Sin implementar en la fase 1 (se definen con operaciones)                                |
+| 11  | Retención de fotos y conversaciones                                                    | Ver runbook, sección Ley 1581; pendiente de validación legal                             |
+| 12  | ETA real por carretera                                                                 | Línea recta × factor (ADR-0008) hasta aprobar la API de rutas                            |
+| 13  | Acciones IAM de Bedrock Mantle e ids de modelo                                         | Verificar en la cuenta tras el primer despliegue (runbook)                               |
