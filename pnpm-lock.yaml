@@ -168,6 +168,25 @@ importers:
         specifier: workspace:*
         version: link:../rules
 
+  services/actions:
+    dependencies:
+      '@aws-sdk/client-sfn':
+        specifier: ^3.1192.0
+        version: 3.1192.0
+      '@lorry/aws':
+        specifier: workspace:*
+        version: link:../../packages/aws
+      '@lorry/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+    devDependencies:
+      '@lorry/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
+      '@types/aws-lambda':
+        specifier: ^8.10.165
+        version: 8.10.165
+
   services/agent-worker:
     dependencies:
       '@anthropic-ai/bedrock-sdk':
@@ -185,6 +204,9 @@ importers:
       '@aws-sdk/lib-dynamodb':
         specifier: ^3.1192.0
         version: 3.1192.0(@aws-sdk/client-dynamodb@3.1192.0)
+      '@lorry/aws':
+        specifier: workspace:*
+        version: link:../../packages/aws
       '@lorry/channels':
         specifier: workspace:*
         version: link:../../packages/channels

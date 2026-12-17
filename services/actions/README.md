@@ -1,4 +1,9 @@
-# @lorry/actions (fase 1)
+# @lorry/actions
 
-Lambdas que invoca Step Functions: decidir el siguiente paso (motor de reglas), enviar WhatsApp,
-llamar (stub hasta la fase 3), calcular tiempos de llegada y notificar.
+Lambdas del ciclo de cada caso (ADR-0011), todas en `src/lambdas.ts`:
+
+- `decide`: entrega un TIMER al motor y devuelve cuántos segundos esperar.
+- `registerWait`: paso `.waitForTaskToken`; guarda el token para que un mensaje pueda despertar el caso antes.
+- `stuckMonitor`: cada 5 minutos publica OpenCases / OverdueTimers / StaleCases (EMF).
+
+La lógica vive en `src/cycle.ts` (sin AWS) y se prueba con el sistema local.
