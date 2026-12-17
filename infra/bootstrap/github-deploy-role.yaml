@@ -1,0 +1,76 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Lorry Operaciones - rol que GitHub Actions asume por OIDC para desplegar staging con CDK.
+  Sin llaves de acceso: GitHub presenta un token firmado y AWS solo lo acepta desde este repositorio
+  y este environment. El rol solo puede asumir los roles que crea `cdk bootstrap`. Subir una vez
+  desde la consola de CloudFormation (us-east-1), despues de `cdk bootstrap`.
+
+Parameters:
+  GitHubRepository:
+    Type: String
+    Default: Lorry2031/Agente-Operaciones
+    Description: Repositorio propietario/nombre, exactamente como aparece en GitHub.
+  GitHubEnvironment:
+    Type: String
+    Default: staging
+    Description: Environment de GitHub autorizado a desplegar (con revisores requeridos).
+  CreateOidcProvider:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: >-
+      "false" si la cuenta ya tiene el proveedor token.actions.githubusercontent.com
+      (solo puede existir uno por cuenta).
+  CdkQualifier:
+    Type: String
+    Default: hnb659fds
+    Description: Calificador de `cdk bootstrap` (el valor por defecto de CDK).
+
+Conditions:
+  ShouldCreateOidcProvider:
+    Fn::Equals: [{ Ref: CreateOidcProvider }, "true"]
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: ShouldCreateOidcProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: lorry-operaciones-github-deploy-staging
+      Description: GitHub Actions despliega Lorry Operaciones (staging) a traves de los roles de CDK.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated:
+                Fn::Sub: arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub:
+                  Fn::Sub: repo:${GitHubRepository}:environment:${GitHubEnvironment}
+      Policies:
+        - PolicyName: assume-cdk-bootstrap-roles
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # CDK despliega con sus propios roles (deploy, publicacion de archivos, lookup).
+              # Este rol no tiene ningun otro permiso.
+              - Effect: Allow
+                Action: sts:AssumeRole
+                Resource:
+                  Fn::Sub: arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-${CdkQualifier}-*-${AWS::AccountId}-${AWS::Region}
+
+Outputs:
+  DeployRoleArn:
+    Description: Cargar en GitHub como variable AWS_DEPLOY_ROLE_ARN del environment staging.
+    Value:
+      Fn::GetAtt: [DeployRole, Arn]

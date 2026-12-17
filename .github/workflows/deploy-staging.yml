@@ -1,0 +1,102 @@
+name: Desplegar staging
+
+# Solo a mano (Actions → Desplegar staging → Run workflow) y desde main. El environment "staging"
+# debe tener revisores requeridos: nadie despliega sin aprobación.
+on:
+  workflow_dispatch:
+    inputs:
+      outbound_mode:
+        description: "Envío saliente: dry-run (nada sale) o allowlist (solo números de prueba)"
+        type: choice
+        options: [dry-run, allowlist]
+        default: dry-run
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # token OIDC para asumir el rol de AWS, sin llaves guardadas
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      CDK_DISABLE_VERSION_CHECK: "1"
+      AWS_REGION: us-east-1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Las mismas verificaciones que CI: no se despliega nada que no pase.
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm coverage
+
+      - name: Validar configuración del environment
+        env:
+          ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          ACCOUNT: ${{ vars.AWS_ACCOUNT_ID }}
+          MODE: ${{ inputs.outbound_mode }}
+          ALLOWLIST: ${{ secrets.OUTBOUND_ALLOWLIST }}
+        run: |
+          test -n "$ROLE" || { echo "::error::Falta la variable AWS_DEPLOY_ROLE_ARN en el environment staging"; exit 1; }
+          test -n "$ACCOUNT" || { echo "::error::Falta la variable AWS_ACCOUNT_ID en el environment staging"; exit 1; }
+          if [ "$MODE" = "allowlist" ] && [ -z "$ALLOWLIST" ]; then
+            echo "::error::Modo allowlist sin números: define el secreto OUTBOUND_ALLOWLIST en el environment staging"; exit 1
+          fi
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+          role-session-name: lorry-ops-staging-${{ github.run_id }}
+
+      - name: Diferencias contra lo desplegado
+        working-directory: infra
+        env:
+          CDK_DEFAULT_ACCOUNT: ${{ vars.AWS_ACCOUNT_ID }}
+          ALARM_EMAIL: ${{ vars.ALARM_EMAIL }}
+          MODE: ${{ inputs.outbound_mode }}
+          ALLOWLIST: ${{ inputs.outbound_mode == 'allowlist' && secrets.OUTBOUND_ALLOWLIST || '' }}
+        run: >-
+          npx cdk diff --all
+          -c stage=staging
+          -c alarmEmail="$ALARM_EMAIL"
+          -c outboundMode="$MODE"
+          -c outboundAllowlist="$ALLOWLIST"
+
+      - name: Desplegar
+        working-directory: infra
+        env:
+          CDK_DEFAULT_ACCOUNT: ${{ vars.AWS_ACCOUNT_ID }}
+          ALARM_EMAIL: ${{ vars.ALARM_EMAIL }}
+          MODE: ${{ inputs.outbound_mode }}
+          ALLOWLIST: ${{ inputs.outbound_mode == 'allowlist' && secrets.OUTBOUND_ALLOWLIST || '' }}
+        run: >-
+          npx cdk deploy --all --require-approval never
+          -c stage=staging
+          -c alarmEmail="$ALARM_EMAIL"
+          -c outboundMode="$MODE"
+          -c outboundAllowlist="$ALLOWLIST"
+          --outputs-file cdk-outputs.json
+
+      - name: Salidas del despliegue
+        working-directory: infra
+        env:
+          MODE: ${{ inputs.outbound_mode }}
+        run: |
+          {
+            echo "## Staging desplegado (envío: $MODE)"
+            echo '```json'
+            cat cdk-outputs.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

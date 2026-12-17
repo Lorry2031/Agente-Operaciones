@@ -1,4 +1,4 @@
-import { Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
+import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
 import {
   AttributeType,
   BillingMode,
@@ -150,5 +150,7 @@ export class DataStack extends Stack {
       prefix: "imports/",
       suffix: ".csv",
     });
+
+    new CfnOutput(this, "ImportsBucketName", { value: this.importsBucket.bucketName });
   }
 }
