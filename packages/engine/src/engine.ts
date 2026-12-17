@@ -273,6 +273,15 @@ export class CaseEngine {
     await this.send(rec, phone, { type: "text", text });
   }
 
+  /** Mensaje directo (lo usa la conversación con el conductor: respuestas del agente, pedir ubicación). */
+  async sendMessage(rec: CaseRecord, phone: string, message: OutboundMessage): Promise<void> {
+    await this.send(rec, phone, message);
+  }
+
+  async get(caseId: string): Promise<CaseRecord> {
+    return this.mustGet(caseId);
+  }
+
   // -------------------------------------------------------------------------------------------
 
   private async mustGet(caseId: string): Promise<CaseRecord> {

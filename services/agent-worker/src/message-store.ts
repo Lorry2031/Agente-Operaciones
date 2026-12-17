@@ -1,5 +1,5 @@
 import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
-import { PutCommand, type DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, PutCommand, UpdateCommand, type DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import type { InboundMessage } from "@lorry/domain";
 
 /**
@@ -10,6 +10,9 @@ import type { InboundMessage } from "@lorry/domain";
 export interface MessageStore {
   /** Guarda el mensaje; false si ya estaba (reentrega de SQS). */
   saveInbound(message: InboundMessage): Promise<boolean>;
+  /** ¿Ya se procesó (enrutador o agente) sin error? */
+  isProcessed?(message: InboundMessage): Promise<boolean>;
+  markProcessed?(message: InboundMessage): Promise<void>;
 }
 
 export class DynamoMessageStore implements MessageStore {
@@ -43,5 +46,27 @@ export class DynamoMessageStore implements MessageStore {
       if (e instanceof ConditionalCheckFailedException) return false;
       throw e;
     }
+  }
+
+  private key(message: InboundMessage) {
+    return { pk: `CONV#${message.from}`, sk: `${message.timestamp}#${message.messageId}` };
+  }
+
+  async isProcessed(message: InboundMessage): Promise<boolean> {
+    const out = await this.db.send(
+      new GetCommand({ TableName: this.table, Key: this.key(message), ConsistentRead: true }),
+    );
+    return out.Item?.processedAt !== undefined;
+  }
+
+  async markProcessed(message: InboundMessage): Promise<void> {
+    await this.db.send(
+      new UpdateCommand({
+        TableName: this.table,
+        Key: this.key(message),
+        UpdateExpression: "SET processedAt = :t",
+        ExpressionAttributeValues: { ":t": Date.now() },
+      }),
+    );
   }
 }

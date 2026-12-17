@@ -5,6 +5,7 @@
     "packages/*/test",
     "services/*/src",
     "services/*/test",
+    "services/*/prompts",
     "infra/bin",
     "infra/lib",
     "infra/test",

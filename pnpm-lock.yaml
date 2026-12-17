@@ -139,9 +139,24 @@ importers:
       '@aws-sdk/lib-dynamodb':
         specifier: ^3.1192.0
         version: 3.1192.0(@aws-sdk/client-dynamodb@3.1192.0)
+      '@lorry/channels':
+        specifier: workspace:*
+        version: link:../../packages/channels
       '@lorry/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@lorry/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@lorry/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
+      '@lorry/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
+      '@lorry/templates':
+        specifier: workspace:*
+        version: link:../../packages/templates
     devDependencies:
       '@types/aws-lambda':
         specifier: ^8.10.165

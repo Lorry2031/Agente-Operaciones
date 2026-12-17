@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { SQSRecord } from "aws-lambda";
 import { mockClient } from "aws-sdk-client-mock";
 import { ConditionalCheckFailedException, DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, PutCommand } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import type { InboundMessage } from "@lorry/domain";
 import { DynamoMessageStore, processBatch, type MessageStore } from "../src/index.js";
 
@@ -60,7 +60,71 @@ describe("processBatch", () => {
   });
 });
 
+describe("processBatch con procesamiento", () => {
+  it("procesa los mensajes nuevos y marca los procesados", async () => {
+    const handled: string[] = [];
+    const store: MessageStore = {
+      saveInbound: vi.fn(async () => true),
+      isProcessed: vi.fn(),
+      markProcessed: vi.fn(async () => {}),
+    };
+    await processBatch([record(msg("a"), "g1", "s1")], {
+      store,
+      logger,
+      handle: async (m) => void handled.push(m.messageId),
+    });
+    expect(handled).toEqual(["a"]);
+    expect(store.markProcessed).toHaveBeenCalledOnce();
+    expect(store.isProcessed).not.toHaveBeenCalled();
+  });
+
+  it("reentrega de un mensaje guardado pero no procesado: se vuelve a procesar; si ya se procesó, no", async () => {
+    const handled: string[] = [];
+    let processed = false;
+    const store: MessageStore = {
+      saveInbound: vi.fn(async () => false),
+      isProcessed: vi.fn(async () => processed),
+      markProcessed: vi.fn(async () => void (processed = true)),
+    };
+    const handle = async (m: InboundMessage) => void handled.push(m.messageId);
+    await processBatch([record(msg("a"), "g1", "s1")], { store, logger, handle });
+    await processBatch([record(msg("a"), "g1", "s1")], { store, logger, handle });
+    expect(handled).toEqual(["a"]);
+  });
+
+  it("si el proceso falla, el mensaje y los siguientes del grupo vuelven a la cola", async () => {
+    const store: MessageStore = { saveInbound: vi.fn(async () => true) };
+    const r = await processBatch([record(msg("a"), "g1", "s1"), record(msg("b"), "g1", "s2")], {
+      store,
+      logger,
+      handle: async () => {
+        throw new Error("bedrock");
+      },
+    });
+    expect(r.batchItemFailures.map((f) => f.itemIdentifier)).toEqual(["s1", "s2"]);
+  });
+});
+
 describe("DynamoMessageStore", () => {
+  it("marca y consulta el procesamiento", async () => {
+    const ddb2 = mockClient(DynamoDBDocumentClient);
+    ddb2
+      .on(GetCommand)
+      .resolvesOnce({ Item: { processedAt: 1 } })
+      .resolvesOnce({});
+    ddb2.on(UpdateCommand).resolves({});
+    const db2 = DynamoDBDocumentClient.from(new DynamoDBClient({ region: "us-east-1" }));
+    const store = new DynamoMessageStore(db2, "Messages", 1);
+    expect(await store.isProcessed(msg("a"))).toBe(true);
+    expect(await store.isProcessed(msg("a"))).toBe(false);
+    await store.markProcessed(msg("a"));
+    expect(ddb2.commandCalls(UpdateCommand)[0]!.args[0].input.Key).toEqual({
+      pk: "CONV#15550100001",
+      sk: "1765900000000#a",
+    });
+    ddb2.restore();
+  });
+
   const ddb = mockClient(DynamoDBDocumentClient);
   const db = DynamoDBDocumentClient.from(new DynamoDBClient({ region: "us-east-1" }));
 

@@ -1,5 +1,5 @@
 import type { SQSBatchResponse, SQSRecord } from "aws-lambda";
-import { InboundMessageSchema, redactPhone } from "@lorry/domain";
+import { InboundMessageSchema, redactPhone, type InboundMessage } from "@lorry/domain";
 import type { MessageStore } from "./message-store.js";
 
 export interface WorkerLogger {
@@ -8,15 +8,15 @@ export interface WorkerLogger {
 }
 
 /**
- * Fase 0: valida y persiste cada mensaje. En la fase 1 aquí se carga el caso, se llama a Claude con
- * tools y se ejecutan las decisiones del motor de reglas.
+ * Valida y persiste cada mensaje; si es nuevo lo procesa `handle` (enrutador determinista y, para el
+ * conductor, la conversación con Claude).
  *
  * Con SQS FIFO, si un mensaje falla hay que reportarlo y también todos los siguientes del mismo grupo,
  * para no procesar una conversación fuera de orden.
  */
 export async function processBatch(
   records: SQSRecord[],
-  deps: { store: MessageStore; logger: WorkerLogger },
+  deps: { store: MessageStore; logger: WorkerLogger; handle?: (message: InboundMessage) => Promise<void> },
 ): Promise<SQSBatchResponse> {
   const failedGroups = new Set<string>();
   const batchItemFailures: SQSBatchResponse["batchItemFailures"] = [];
@@ -43,6 +43,11 @@ export async function processBatch(
         from: redactPhone(parsed.data.from),
         type: parsed.data.content.type,
       });
+      // Si una entrega anterior guardó el mensaje pero falló al procesarlo, se reintenta el proceso.
+      if (deps.handle && (isNew || !(await deps.store.isProcessed?.(parsed.data)))) {
+        await deps.handle(parsed.data);
+        await deps.store.markProcessed?.(parsed.data);
+      }
     } catch (e) {
       failedGroups.add(group);
       batchItemFailures.push({ itemIdentifier: record.messageId });
