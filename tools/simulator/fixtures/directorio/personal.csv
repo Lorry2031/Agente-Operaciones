@@ -1,0 +1,4 @@
+persona_id;nombre;telefono;rol;prioridad;activo
+STF-01;Coordinadora Uno;+1 555 010 0301;coordinador;1;si
+STF-02;Coordinador Dos;+1 555 010 0302;coordinador;2;si
+STF-09;Directora Mantenimiento;+1 555 010 0309;director;1;si

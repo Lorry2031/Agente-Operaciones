@@ -1,0 +1,4 @@
+conductor_id;nombre;telefono;cliente_id
+CON-001;Carlos Prueba;+1 555 010 0001;CLI-001
+CON-002;Andrés Ficticio;+1 555 010 0002;CLI-001
+CON-003;Luisa Demo;+1 555 010 0003;CLI-002

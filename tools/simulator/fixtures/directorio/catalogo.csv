@@ -1,0 +1,10 @@
+servicio_codigo;servicio_nombre;tipo_recurso;recurso_id;tarifa_cop;incluye_iva;incluye_desplazamiento;es_cambio_llanta
+PINCHAZO;Reparación de pinchazo en vía;carro_taller;*;$ 0;si;si;no
+PINCHAZO;Reparación de pinchazo en vía;aliado;AL-001;$ 80.000;si;si;no
+PINCHAZO;Reparación de pinchazo en vía;aliado;AL-002;$ 95.000;si;si;no
+PINCHAZO;Reparación de pinchazo en vía;aliado;AL-003;$ 70.000;si;no;no
+MONTAJE_REPUESTO;Montaje de llanta de repuesto del vehículo;aliado;AL-001;$ 60.000;si;si;no
+MONTAJE_REPUESTO;Montaje de llanta de repuesto del vehículo;carro_taller;*;$ 0;si;si;no
+CAMBIO_LLANTA;Cambio por llanta de inventario Lorry;aliado;AL-001;$ 120.000;si;si;si
+CAMBIO_LLANTA;Cambio por llanta de inventario Lorry;carro_taller;*;$ 0;si;si;si
+ESTALLIDO_RIN;Atención de estallido con daño de rin;aliado;AL-002;$ 250.000;si;si;si

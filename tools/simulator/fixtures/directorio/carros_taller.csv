@@ -1,0 +1,4 @@
+carro_taller_id;nombre;conductor_nombre;conductor_telefono;activo;base_lat;base_lng
+CT-01;Carro Taller Norte;Jorge Taller;+1 555 010 0101;si;10,9878;-74,7889
+CT-02;Carro Taller Sur;Pedro Taller;+1 555 010 0102;si;10,9214;-74,8015
+CT-03;Carro Taller Reserva;Mario Taller;+1 555 010 0103;no;;

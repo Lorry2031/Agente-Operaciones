@@ -1,0 +1,5 @@
+aliado_id;nombre;telefono;lat;lng;ciudad;activo;horario
+AL-001;Llantería La 30 (demo);+1 555 010 0201;10,9639;-74,7964;Barranquilla;si;L-D 24h
+AL-002;Montallantas Circunvalar (demo);+1 555 010 0202;10,9950;-74,8240;Barranquilla;si;L-S 06:00-20:00
+AL-003;Llantas Soledad (demo);+1 555 010 0203;10,9184;-74,7646;Soledad;si;L-S 06:00-22:00
+AL-004;Llantería Ciénaga (demo);+1 555 010 0204;11,0063;-74,2486;Ciénaga;no;L-V 07:00-18:00

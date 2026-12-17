@@ -14,7 +14,8 @@
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
     "sim": "tsx tools/simulator/src/cli.ts",
-    "synth": "pnpm --filter @lorry/infra synth"
+    "synth": "pnpm --filter @lorry/infra synth",
+    "evals": "vitest run tools/evals"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
@@ -22,7 +23,7 @@
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
     "tsx": "^4.23.16",
-    "typescript": "^7.0.2",
+    "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
   }

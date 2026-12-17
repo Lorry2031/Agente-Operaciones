@@ -1,0 +1,4 @@
+cliente_id;nombre;contrato_vigente;fin_contrato
+CLI-001;Transportes del Caribe SAS;sí;2027-12-31
+CLI-002;Buses Metropolitanos Demo;si;2027-06-30
+CLI-003;Volquetas El Ejemplo;no;2026-01-31

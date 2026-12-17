@@ -1,0 +1,17 @@
+{
+  "name": "@lorry/evals",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "@lorry/agent-worker": "workspace:*",
+    "@lorry/channels": "workspace:*",
+    "@lorry/domain": "workspace:*",
+    "@lorry/engine": "workspace:*",
+    "@lorry/providers": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.165"
+  }
+}

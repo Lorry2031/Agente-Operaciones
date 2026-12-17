@@ -1,0 +1,15 @@
+{
+  "app": "npx tsx bin/app.ts",
+  "context": {
+    "stage": "staging",
+    "alarmEmail": "",
+    "outboundMode": "dry-run",
+    "rawEventRetentionDays": 400,
+    "messageRetentionDays": 365,
+    "@aws-cdk/aws-lambda:recognizeLayerVersion": true,
+    "@aws-cdk/core:target-partitions": ["aws"],
+    "@aws-cdk/core:defaultCrossStackReferences": "strong"
+  },
+  "notices": false,
+  "cli-telemetry": false
+}
