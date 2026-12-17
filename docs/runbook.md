@@ -3,7 +3,7 @@
 ## Requisitos
 
 - Node.js 22 (`.nvmrc`), pnpm 10 (`corepack enable`).
-- Cuenta AWS de staging con credenciales de despliegue (las gestiona Lorry/Infinity Tech; nunca en el repo).
+- Cuenta AWS de staging. GitHub Actions entra con OIDC; no hay llaves de acceso en el repositorio ni en GitHub.
 
 ## Desarrollo local
 
@@ -19,24 +19,16 @@ pnpm sim repl --bedrock             # además conversa Claude en Bedrock (creden
 
 ## Primer despliegue en staging
 
-1. `cd infra && npx cdk bootstrap aws://<cuenta>/us-east-1` (una sola vez por cuenta).
-2. `pnpm --filter @lorry/infra exec cdk deploy --all -c stage=staging -c alarmEmail=<correo>`.
-3. Cargar el **appSecret** de Meta en el secreto `lorry/staging/meta-webhook` (Secrets Manager); el
-   `verifyToken` ya viene generado: copiarlo.
-4. En Meta for Developers → App → WhatsApp → Configuración: URL de callback = salida `WebhookUrl` del
-   stack Messaging; token de verificación = `verifyToken`; suscribir el campo `messages`.
-5. Usar el **número de prueba** de Meta y registrar ahí solo teléfonos del equipo. El envío saliente
-   queda en `dry-run` (`OUTBOUND_MODE`); pasar a `allowlist` requiere aprobación explícita.
-6. Bedrock: habilitar el acceso a los modelos de Claude en la consola de Bedrock (us-east-1).
-   Verificar que el worker puede invocarlo (ver «Pendientes de verificación» abajo).
-7. Confirmar la suscripción de correo de las alarmas (SNS).
-8. WhatsApp saliente: cargar en `lorry/staging/whatsapp-api` el `accessToken` del usuario de sistema y el
-   `phoneNumberId` del número de prueba. Mientras tengan el marcador `REEMPLAZAR...` el canal no envía.
-9. Registrar las plantillas de `docs/whatsapp-templates.md` en el WhatsApp Manager (categoría Utilidad,
-   idioma es_CO) y esperar su aprobación. Sin plantillas aprobadas solo se puede escribir dentro de la
-   ventana de 24 h.
-10. Para probar con teléfonos del equipo: redesplegar con
-    `-c outboundMode=allowlist -c outboundAllowlist=57300...,57301...` (**solo con aprobación explícita**).
+La guía completa, paso a paso, está en [`docs/staging.md`](staging.md):
+
+- AWS: bootstrap de CDK y rol OIDC para GitHub.
+- GitHub: environment `staging` con revisores.
+- Despliegue manual en `dry-run` desde Actions.
+- Meta: app, número de prueba, token de sistema y webhook.
+- Plantillas y pruebas con números del equipo (`allowlist`, solo con aprobación explícita).
+
+Los despliegues se lanzan desde GitHub Actions (**Desplegar staging**), nunca desde un portátil con
+llaves de acceso.
 
 ### Parámetros operativos (tabla Config)
 

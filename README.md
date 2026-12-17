@@ -13,11 +13,13 @@ negocio, los tiempos y las aprobaciones los decide código determinístico y pro
 - **Fase 1 (MVP copiloto): lista para staging.** Motor de reglas (3.3-3.7), plantillas (3.8),
   conversación con Claude y herramientas, ciclo por caso en Step Functions, data lake de eventos,
   alarma de casos atascados y 10 evals. Arranca en modo copiloto y con envío `dry-run`.
+  Despliegue manual desde GitHub Actions con OIDC: ver [`docs/staging.md`](docs/staging.md).
 
 ## Estructura
 
 ```
 infra/                 AWS CDK: stacks Data, Workflow, Messaging, Observability (us-east-1)
+infra/bootstrap        Rol OIDC de GitHub para la cuenta de staging (CloudFormation, una sola vez)
 packages/domain        Estados del caso, configuración, esquemas (zod)
 packages/channels      MessagingChannel (WhatsApp Cloud API), guardián de destinatarios, VoiceChannel (stub)
 packages/providers     DirectoryProvider (CSV → DynamoDB; luego MCP), EtaProvider
