@@ -10,6 +10,8 @@ export interface StageConfig {
   alarmEmail: string;
   /** dry-run | allowlist | live. Nunca "live" fuera de producción (ADR-0006). */
   outboundMode: string;
+  /** Números de prueba de Meta permitidos en modo allowlist (contexto outboundAllowlist, separados por coma). */
+  outboundAllowlist: string[];
   rawEventRetentionDays: number;
   messageRetentionDays: number;
   /** Producción conserva datos al borrar el stack; staging los elimina. */
@@ -31,6 +33,10 @@ export function readStageConfig(node: ContextReader): StageConfig {
     account: process.env.CDK_DEFAULT_ACCOUNT,
     alarmEmail: String(node.tryGetContext("alarmEmail") ?? ""),
     outboundMode,
+    outboundAllowlist: String(node.tryGetContext("outboundAllowlist") ?? "")
+      .split(",")
+      .map((p) => p.trim())
+      .filter(Boolean),
     rawEventRetentionDays: Number(node.tryGetContext("rawEventRetentionDays") ?? 400),
     messageRetentionDays: Number(node.tryGetContext("messageRetentionDays") ?? 365),
     isProduction,

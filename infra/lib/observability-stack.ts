@@ -6,10 +6,11 @@ import { EmailSubscription } from "aws-cdk-lib/aws-sns-subscriptions";
 import { Construct } from "constructs";
 import type { StageConfig } from "./config.js";
 import type { MessagingStack } from "./messaging-stack.js";
+import type { WorkflowStack } from "./workflow-stack.js";
 
 /**
- * Alarmas de la fase 0. La alarma de casos atascados (criterio 9) llega en la fase 1 con la
- * máquina de despacho, sobre el índice byStatus de Cases.
+ * Alarmas operativas. Casos atascados (criterio 9): el monitor publica OverdueTimers cada 5 min;
+ * si un caso tiene un despertar vencido es porque su ciclo dejó de correr.
  */
 export class ObservabilityStack extends Stack {
   readonly alarmTopic: Topic;
@@ -19,6 +20,7 @@ export class ObservabilityStack extends Stack {
     id: string,
     config: StageConfig,
     messaging: MessagingStack,
+    workflow: WorkflowStack,
     props?: StackProps,
   ) {
     super(scope, id, props);
@@ -28,11 +30,17 @@ export class ObservabilityStack extends Stack {
     if (config.alarmEmail) this.alarmTopic.addSubscription(new EmailSubscription(config.alarmEmail));
     const action = new SnsAction(this.alarmTopic);
 
-    const alarm = (name: string, metric: Metric, threshold: number, description: string) =>
+    const alarm = (
+      name: string,
+      metric: Metric,
+      threshold: number,
+      description: string,
+      evaluationPeriods = 1,
+    ) =>
       new Alarm(this, name, {
         metric,
         threshold,
-        evaluationPeriods: 1,
+        evaluationPeriods,
         comparisonOperator: ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
         treatMissingData: TreatMissingData.NOT_BREACHING,
         alarmDescription: description,
@@ -73,6 +81,31 @@ export class ObservabilityStack extends Stack {
       messaging.worker.metricErrors({ period: Duration.minutes(5) }),
       1,
       "Errores en el agent-worker.",
+    );
+    alarm(
+      "OverdueTimers",
+      new Metric({
+        namespace: "Lorry/Operaciones",
+        metricName: "OverdueTimers",
+        dimensionsMap: { Stage: config.stage },
+        statistic: "Maximum",
+        period: Duration.minutes(5),
+      }),
+      1,
+      "Hay casos con un tiempo vencido sin atender: su ciclo no está corriendo (runbook: casos atascados).",
+      2,
+    );
+    alarm(
+      "CaseCycleFailed",
+      workflow.stateMachine.metricFailed({ period: Duration.minutes(5) }),
+      1,
+      "Falló el ciclo de un caso: ese caso ya no avanza solo. Atenderlo a mano.",
+    );
+    alarm(
+      "DecideErrors",
+      workflow.decideFn.metricErrors({ period: Duration.minutes(5) }),
+      3,
+      "Errores repetidos al evaluar casos.",
     );
   }
 }

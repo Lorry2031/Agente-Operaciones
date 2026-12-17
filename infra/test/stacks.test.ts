@@ -5,6 +5,7 @@ import { readStageConfig } from "../lib/config.js";
 import { DataStack } from "../lib/data-stack.js";
 import { MessagingStack } from "../lib/messaging-stack.js";
 import { ObservabilityStack } from "../lib/observability-stack.js";
+import { WorkflowStack } from "../lib/workflow-stack.js";
 
 function synth(context: Record<string, unknown> = {}) {
   // Sin empaquetado de Lambdas en pruebas (se valida aparte con `cdk synth`).
@@ -12,10 +13,12 @@ function synth(context: Record<string, unknown> = {}) {
   const config = readStageConfig(app.node);
   const env = { account: "111111111111", region: config.region };
   const data = new DataStack(app, "Data", config, { env });
-  const messaging = new MessagingStack(app, "Messaging", config, data, { env });
-  const obs = new ObservabilityStack(app, "Obs", config, messaging, { env });
+  const workflow = new WorkflowStack(app, "Workflow", config, data, { env });
+  const messaging = new MessagingStack(app, "Messaging", config, data, workflow, { env });
+  const obs = new ObservabilityStack(app, "Obs", config, messaging, workflow, { env });
   return {
     data: Template.fromStack(data),
+    workflow: Template.fromStack(workflow),
     messaging: Template.fromStack(messaging),
     obs: Template.fromStack(obs),
     config,
@@ -110,7 +113,7 @@ describe("MessagingStack", () => {
     t.messaging.hasResourceProperties("AWS::SQS::Queue", {
       FifoQueue: true,
       ContentBasedDeduplication: false,
-      VisibilityTimeout: 360,
+      VisibilityTimeout: 720,
       RedrivePolicy: Match.objectLike({ maxReceiveCount: 5 }),
     });
     t.messaging.resourceCountIs("AWS::SQS::Queue", 2);
@@ -144,21 +147,80 @@ describe("MessagingStack", () => {
     });
   });
 
+  it("el worker puede invocar Claude en Bedrock y Transcribe", () => {
+    t.messaging.hasResourceProperties("AWS::IAM::Policy", {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({ Action: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"] }),
+          Match.objectLike({ Action: ["transcribe:StartTranscriptionJob", "transcribe:GetTranscriptionJob"] }),
+        ]),
+      },
+    });
+  });
+
   it("el worker arranca en dry-run y apunta a Claude en Bedrock", () => {
     t.messaging.hasResourceProperties("AWS::Lambda::Function", {
       Environment: {
         Variables: Match.objectLike({
           OUTBOUND_MODE: "dry-run",
           LLM_MODEL_ID: "anthropic.claude-sonnet-5-5",
+          CASES_TABLE: Match.anyValue(),
+          STATE_MACHINE_ARN: Match.anyValue(),
         }),
       },
     });
   });
 });
 
+describe("WorkflowStack", () => {
+  it("una máquina por caso: Decidir ↔ Esperar con task token y timeout dinámico", () => {
+    t.workflow.hasResourceProperties("AWS::StepFunctions::StateMachine", {
+      StateMachineName: "lorry-casos-staging",
+      TracingConfiguration: { Enabled: true },
+    });
+    const sm = Object.values(t.workflow.findResources("AWS::StepFunctions::StateMachine"))[0]!;
+    const body = JSON.stringify(sm.Properties.DefinitionString);
+    expect(body).toContain("waitForTaskToken");
+    expect(body).toContain("TimeoutSecondsPath");
+    expect(body).toContain("States.Timeout");
+  });
+
+  it("el secreto de WhatsApp solo tiene marcadores, nunca un token", () => {
+    const secret = Object.values(t.workflow.findResources("AWS::SecretsManager::Secret"))[0]!;
+    expect(secret.Properties.Name).toBe("lorry/staging/whatsapp-api");
+    expect(JSON.stringify(secret.Properties.SecretString)).toContain("REEMPLAZAR_CON_TOKEN_DE_SISTEMA");
+  });
+
+  it("eventos del caso → Firehose → data lake comprimido por fecha", () => {
+    t.workflow.hasResourceProperties("AWS::Events::Rule", { EventPattern: { source: ["lorry.operaciones"] } });
+    t.workflow.hasResourceProperties("AWS::KinesisFirehose::DeliveryStream", {
+      ExtendedS3DestinationConfiguration: Match.objectLike({
+        CompressionFormat: "GZIP",
+        Prefix: Match.stringLikeRegexp("^events/year="),
+      }),
+    });
+  });
+
+  it("el monitor de casos atascados corre cada 5 minutos", () => {
+    t.workflow.hasResourceProperties("AWS::Events::Rule", { ScheduleExpression: "rate(5 minutes)" });
+  });
+
+  it("las Lambdas del ciclo arrancan en dry-run", () => {
+    t.workflow.hasResourceProperties("AWS::Lambda::Function", {
+      Handler: "index.decide",
+      Environment: { Variables: Match.objectLike({ OUTBOUND_MODE: "dry-run", OUTBOUND_ALLOWLIST: "" }) },
+    });
+  });
+});
+
 describe("ObservabilityStack", () => {
-  it("crea alarmas de errores, 5xx, DLQ y antigüedad de la cola", () => {
-    t.obs.resourceCountIs("AWS::CloudWatch::Alarm", 5);
+  it("crea alarmas de errores, 5xx, DLQ, cola, casos atascados y ciclo fallido", () => {
+    t.obs.resourceCountIs("AWS::CloudWatch::Alarm", 8);
+    t.obs.hasResourceProperties("AWS::CloudWatch::Alarm", {
+      MetricName: "OverdueTimers",
+      Namespace: "Lorry/Operaciones",
+      EvaluationPeriods: 2,
+    });
     t.obs.hasResourceProperties("AWS::CloudWatch::Alarm", {
       MetricName: "ApproximateAgeOfOldestMessage",
       Threshold: 60,
@@ -170,5 +232,12 @@ describe("readStageConfig", () => {
   it("impide envío real fuera de producción", () => {
     expect(() => synth({ outboundMode: "live" })).toThrow(/solo se permite en prod/);
     expect(() => synth({ stage: "prod", outboundMode: "live" })).not.toThrow();
+  });
+
+  it("lee la lista de números de prueba", () => {
+    expect(synth({ outboundAllowlist: "15550100001, 15550100002" }).config.outboundAllowlist).toEqual([
+      "15550100001",
+      "15550100002",
+    ]);
   });
 });
